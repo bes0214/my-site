@@ -86,10 +86,14 @@
   const formats=['mpJKm','PNMBC','gQvc5'];
   const dialog=document.querySelector('#player'), full=document.querySelector('#full-film');
   function syncPreviews(){
-    // Static posters only. Autoplaying three looping videos while scrolling,
-    // combined with the per-frame brightness filter + parallax transform and
-    // the blurred play button, freezes the browser when the shelf scrolls in.
-    covers.forEach(cover=>cover.querySelector('video').pause());
+    // Only the centred cover plays its preview video. The other two stay on
+    // static posters — same look, a third of the decoding/compositing load.
+    covers.forEach((cover,i)=>{
+      const v=cover.querySelector('video');
+      if(!shelfVisible||document.hidden||dialog.open||previewsPaused||i!==index){v.pause();return}
+      if(!v.getAttribute('src'))v.src=v.dataset.src;
+      v.muted=true;v.play().catch(()=>{});
+    });
   }
   new IntersectionObserver(([e])=>{shelfVisible=e.isIntersecting;syncPreviews()},{threshold:.02}).observe(shelf);
   document.addEventListener('visibilitychange',syncPreviews);
@@ -120,6 +124,7 @@
       cover.dataset.pos=relative===total-1?-1:relative;
     });
     count.textContent=String(index+1).padStart(2,'0')+' / '+String(total).padStart(2,'0');
+    syncPreviews();
     const from=position,distance=next-from,started=performance.now(),duration=670;
     if(reduced.matches||Math.abs(distance)<.002){paintStrip(next);return}
     function step(now){
