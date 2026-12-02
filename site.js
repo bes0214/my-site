@@ -61,11 +61,12 @@
         const top=Math.max(0,y-radius),bottom=Math.min(h,y+radius);
         ctx.globalCompositeOperation='source-over';ctx.fillStyle=rim?'#e88762':'#a44834';ctx.fillRect(left,top,right-left,bottom-top);
         ctx.font='bold 10px monospace';ctx.fillStyle='#fff2d7';ctx.textBaseline='top';
-        const period=ctx.measureText(code).width;
+        const period=Math.max(12,ctx.measureText(code).width);
         for(let row=Math.floor(top/11);row<=Math.ceil(bottom/11);row++){
           const phase=reduced.matches?0:(now*.035*(row%2?1:-1)+row*24);
           let start=left+((phase-left)%period)-period;
-          for(;start<right;start+=period)ctx.fillText(code,start,row*11);
+          let guard=0;
+          for(;start<right&&guard++<200;start+=period)ctx.fillText(code,start,row*11);
         }
         ctx.globalCompositeOperation='destination-in';ctx.drawImage(stamp,0,0,w,h);
         const feather=ctx.createRadialGradient(x,y,0,x,y,radius);
@@ -85,12 +86,10 @@
   const formats=['mpJKm','PNMBC','gQvc5'];
   const dialog=document.querySelector('#player'), full=document.querySelector('#full-film');
   function syncPreviews(){
-    covers.forEach(cover=>{
-      const v=cover.querySelector('video');
-      if(!shelfVisible||document.hidden||dialog.open||previewsPaused){v.pause();return}
-      if(!v.getAttribute('src'))v.src=v.dataset.src;
-      v.muted=true;v.play().catch(()=>{});
-    });
+    // Static posters only. Autoplaying three looping videos while scrolling,
+    // combined with the per-frame brightness filter + parallax transform and
+    // the blurred play button, freezes the browser when the shelf scrolls in.
+    covers.forEach(cover=>cover.querySelector('video').pause());
   }
   new IntersectionObserver(([e])=>{shelfVisible=e.isIntersecting;syncPreviews()},{threshold:.02}).observe(shelf);
   document.addEventListener('visibilitychange',syncPreviews);
