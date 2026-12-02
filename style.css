@@ -21,7 +21,7 @@
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.hero-track{height:100svh}.word-track,.sculpture{will-change:auto}}
 
 
-.about-top{justify-content:flex-end}.shelf{touch-action:pan-y pinch-zoom}#preview-toggle{font:16px/1 Arial;color:#cdcfc7;margin-left:3px}.hero:has(.poster-ready:not(.running)) .ring-poster{transform:rotate(calc(var(--progress) * -35deg))}
+.about-top{justify-content:flex-end}.shelf{touch-action:pan-y pinch-zoom}#preview-toggle{font:16px/1 Arial;color:#cdcfc7;margin-left:3px}.hero:has(.poster-ready:not(.running)) .ring-poster{transform:rotate(calc(var(--progress) * -35deg));animation:ring-breathe 6s ease-in-out infinite}@keyframes ring-breathe{0%,100%{scale:1}50%{scale:1.035}}
 
 .word{margin:0}
 .about-story{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:clamp(32px,6vw,96px);margin-block:24px}

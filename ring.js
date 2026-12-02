@@ -6,10 +6,13 @@
   poster.addEventListener('load', readyPoster);
   readyPoster();
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  // The WebGL shader is too heavy for software rendering and low-end GPUs:
+  // it renders a couple of frames then locks the browser. Static poster +
+  // lightweight CSS motion is the default. Opt in with ?ring=webgl only on
+  // capable hardware.
+  if (!new URLSearchParams(location.search).has('ring')) return;
   const gl = canvas.getContext('webgl', {alpha:true, antialias:true, premultipliedAlpha:false, powerPreference:'low-power'});
   if (!gl) return;
-  // Software WebGL (VMs, remote desktops, machines without GPU acceleration)
-  // cannot keep up with this shader. Fall back to the static poster image.
   const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
   const renderer = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) : '';
   if (/swiftshader|llvmpipe|software|basic render/i.test(renderer)) return;
