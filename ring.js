@@ -6,13 +6,10 @@
   poster.addEventListener('load', readyPoster);
   readyPoster();
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  // The WebGL shader is too heavy for software rendering and low-end GPUs:
-  // it renders a couple of frames then locks the browser. Static poster +
-  // lightweight CSS motion is the default. Opt in with ?ring=webgl only on
-  // capable hardware.
-  if (!new URLSearchParams(location.search).has('ring')) return;
   const gl = canvas.getContext('webgl', {alpha:true, antialias:true, premultipliedAlpha:false, powerPreference:'low-power'});
   if (!gl) return;
+  // Only bail out on genuinely GPU-less environments (VMs / remote desktops).
+  // Real GPUs render this shader without issue.
   const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
   const renderer = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) : '';
   if (/swiftshader|llvmpipe|software|basic render/i.test(renderer)) return;
@@ -91,11 +88,10 @@
   });
   const elements=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
   const angles=gl.getUniformLocation(program,'angles');gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
-  let progress=0,visible=true,raf=0,last=0,slow=0,stopped=false;
+  let progress=0,visible=true,raf=0,last=0;
   function paint(time){
-    if(stopped)return;
-    const pixel=Math.min(devicePixelRatio||1,1);
-    const size=Math.min(640,Math.max(1,Math.round(stage.offsetWidth*pixel)));
+    const pixel=Math.min(devicePixelRatio||1,1.7);
+    const size=Math.min(1260,Math.max(1,Math.round(stage.offsetWidth*pixel)));
     if(canvas.width!==size||canvas.height!==size){canvas.width=size;canvas.height=size;gl.viewport(0,0,size,size);}
     const t=motion.matches?0:time*.00021;
     gl.uniform3f(angles,-.30+.79*progress+.035*Math.sin(t),-.12+1.02*Math.sin(progress*Math.PI)+.34*progress+.035*Math.sin(t*.76),-.34-.42*progress+.025*Math.sin(t*.6));
@@ -103,17 +99,11 @@
     stage.classList.add('running');
   }
   function frame(time){
-    raf=0;if(stopped||!visible||document.hidden)return;
-    if(time-last>50||motion.matches){
-      const t0=performance.now();
-      paint(time);last=time;
-      // If a frame takes too long repeatedly, stop the WebGL loop and show
-      // the static poster instead of locking up the browser.
-      if(performance.now()-t0>28){if(++slow>=6){stopped=true;stage.classList.remove('running');return}}else slow=0;
-    }
+    raf=0;if(!visible||document.hidden)return;
+    if(time-last>32||motion.matches){paint(time);last=time;}
     if(!motion.matches)raf=requestAnimationFrame(frame);
   }
-  function wake(){if(!stopped&&!raf&&visible&&!document.hidden)raf=requestAnimationFrame(frame);}
+  function wake(){if(!raf&&visible&&!document.hidden)raf=requestAnimationFrame(frame);}
   window.addEventListener('ring-scroll',e=>{progress=e.detail;wake()});
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;wake()}).observe(stage);
   new ResizeObserver(()=>{paint(performance.now());wake()}).observe(stage);
