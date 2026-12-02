@@ -1,22 +1,69 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<html lang="zh-CN" data-type="software">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>我的网站</title>
-  <meta name="description" content="网站描述">
-  <link rel="stylesheet" href="./assets/style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="software"><meta name="site-kind" content="software"><meta name="theme-color" content="#efeeea">
+<title>一画 CNONEON · AI 广告影像工作室</title>
+<meta name="description" content="说出想推广什么，和一画的 AI 制作团队一起确认剧本与分镜。观看科幻、赛车与时装样片，了解每一镜如何成片。">
+<meta property="og:title" content="一画 CNONEON · AI 广告影像工作室"><meta property="og:description" content="一笔亮起，万象开场。"><meta property="og:image" content="assets/PNMBC.webp">
+<link rel="icon" type="image/svg+xml" href="assets/mark.svg"><link rel="stylesheet" href="style.css">
+<script src="ring.js" defer></script><script src="site.js" defer></script>
 </head>
 <body>
-  <header>
-    <h1>网站标题</h1>
-    <p>一句简介</p>
-  </header>
-  <main>
-    <p>在这里放正文内容。</p>
-  </main>
-  <footer>
-    <p>&copy; 2026 网站名称</p>
-  </footer>
-</body>
-</html>
+<a class="skip" href="#films">跳到精选样片</a>
+<main>
+<section class="hero-track" data-enter id="top" aria-labelledby="hero-name">
+<div class="hero" data-enter>
+<header class="header wrap">
+<a class="brand" href="#top" aria-label="一画 CNONEON 首页"><svg aria-hidden="true" viewBox="0 0 38 28"><path d="M3 21C2 11 7 3 14 5c7 2 7 17 15 17 5 0 7-8 6-15M3 21C6 25 13 23 17 15c4-9 9-13 15-9" /></svg><span data-edge>CNONEON</span></a>
+<nav aria-label="主导航"><a href="#films"><span data-edge>精选样片</span></a><a href="#process"><span data-edge>制作流程</span></a><a href="#about"><span data-edge>关于一画</span></a></nav>
+</header>
+<div class="word-window"><div class="word-track"><h1 class="word" id="hero-name" aria-label="一画 CNONEON AI 广告影像工作室"><span data-edge>CNONEON</span></h1><div class="word" aria-hidden="true"><span data-edge>IN MOTION</span></div><div class="word" aria-hidden="true"><span data-edge>ON SCREEN</span></div></div></div>
+<div class="sculpture" aria-hidden="true"><img class="ring-poster" src="assets/mobius.webp" alt=""><canvas id="mobius"></canvas></div>
+<div class="hero-foot wrap">
+<div class="hero-intro"><p class="eyebrow"><i></i> AI FILM STUDIO</p><p class="motto"><span data-edge>一笔亮起，万象开场。</span></p><p><span data-edge>说出你想推广什么，从一句话开始拍广告。</span></p></div>
+<div class="hero-actions"><a class="pill" data-rim href="#films"><span data-edge>观看样片</span> <b aria-hidden="true">↘</b></a><span class="scroll-cue"><i></i> 滚动以探索</span></div>
+</div>
+<div class="hero-progress" aria-hidden="true"><i></i></div>
+</div></section>
+<section class="screening" id="films" aria-labelledby="film-title">
+<div class="wrap screening-inner">
+<div class="screen-copy"><p class="eyebrow light"><i></i> SCREENING ROOM</p><h2 id="film-title" class="reveal"><span>精选样片</span><em>放映室。</em></h2><p class="screen-lede">上下切换样片，点开观看全片。</p>
+<div class="film-controls"><button type="button" id="prev" aria-label="上一支样片">↑</button><output aria-live="polite" id="film-count">01 / 03</output><button type="button" id="next" aria-label="下一支样片">↓</button><button type="button" id="preview-toggle" aria-label="暂停动态封面" aria-pressed="false"><span aria-hidden="true">Ⅱ</span></button></div></div>
+<div class="shelf" tabindex="0" aria-label="动态放映区。使用上下方向键切换封面，按回车播放。">
+<button class="cover" data-pos="0" data-film="0" aria-label="播放科幻样片"><video preload="none" autoplay muted loop playsinline poster="assets/mpJKm.webp" data-src="assets/mpJKm-preview.mp4"></video><span class="cover-play" aria-hidden="true">▶</span></button>
+<button class="cover" data-pos="1" data-film="1" aria-label="播放赛车样片"><video preload="none" autoplay muted loop playsinline poster="assets/PNMBC.webp" data-src="assets/PNMBC-preview.mp4"></video><span class="cover-play" aria-hidden="true">▶</span></button>
+<button class="cover" data-pos="-1" data-film="2" aria-label="播放时装样片"><video preload="none" autoplay muted loop playsinline poster="assets/gQvc5.webp" data-src="assets/gQvc5-preview.mp4"></video><span class="cover-play" aria-hidden="true">▶</span></button></div>
+</div></section>
+<section class="process paper" id="process" aria-labelledby="process-title"><div class="wrap content-wrap">
+<h2 class="section-title reveal" id="process-title"><span>说一句需求，</span><span>确认两次方案。</span></h2>
+<div class="process-layout">
+<div class="frame process-image"><img src="assets/skin.webp" width="1049" height="749" loading="lazy" alt="窗边自然光下的人物面部特写，可见肤色与皮肤纹理"></div>
+<div class="process-text"><blockquote>“帮我给这款面霜做条<br>一分钟的上新广告。”</blockquote>
+<div class="step-tabs" role="tablist" aria-label="查看制作步骤"><button id="tab-script" role="tab" aria-selected="true" aria-controls="step-script">剧本</button><button id="tab-shot" role="tab" aria-selected="false" aria-controls="step-shot" tabindex="-1">分镜</button><button id="tab-cut" role="tab" aria-selected="false" aria-controls="step-cut" tabindex="-1">成片</button></div>
+<div class="step-panel" role="tabpanel" id="step-script" aria-labelledby="tab-script"><h3>先确认，观众要记住什么。</h3><p>把商品图或活动资料交给编剧 Agent。它梳理卖点，写出开场、演示和片尾。想先拍膏体质地，可以在这里改剧本。</p></div>
+<div class="step-panel" role="tabpanel" id="step-shot" aria-labelledby="tab-shot" hidden><h3>再确认，每一镜怎么拍。</h3><p>导演和分镜 Agent 排出景别、布光与动作。看过分镜，确认玻璃瓶的反光、指尖的膏体和上脸时的自然肤色。</p></div>
+<div class="step-panel" role="tabpanel" id="step-cut" aria-labelledby="tab-cut" hidden><h3>方案确认，开始制作。</h3><p>平台按镜头生成画面，逐项审片并修正偏差，再剪辑、对齐旁白、配乐与字幕，组成完整广告。</p></div>
+</div></div></div></section>
+<section class="craft" id="craft" aria-labelledby="craft-title"><div class="wrap craft-layout">
+<div class="craft-copy"><h2 class="section-title reveal" id="craft-title"><span>质感，藏在</span><span>每一镜里。</span></h2>
+<div class="notes">
+<details open><summary>镜头与空间</summary><p>全景交代场景，近景看动作，特写看细节。运镜的方向、速度、停留点和焦点，一起把视线引向产品。</p></details>
+<details><summary>光影与材质</summary><p>主光塑形，补光保留暗部。逐镜检查肤色、皮肤微纹理、玻璃厚度与金属反光，让特写经得起放大。</p></details>
+<details><summary>场景、人物与产品的一致性</summary><p>拍一条 15 秒的收纳盒广告，从开盖、装物到叠放，绑定同一台面与光向、同一位演示者，以及米白盒身、透明盖和双侧卡扣。转场时按分镜切换参考。</p></details></div></div>
+<div class="frame craft-image"><img loading="lazy" src="assets/production-stitch.webp" alt="近景中手与面料的触感、针脚与光影"></div>
+</div></section>
+<section class="industries paper" id="industries" aria-labelledby="industry-title"><div class="wrap content-wrap">
+<h2 class="section-title reveal" id="industry-title"><span>换一个行业，</span><span>换一种拍法。</span></h2>
+<div class="industry-layout"><div class="frame coast"><img loading="lazy" src="assets/coastal-road.webp" alt="汽车沿海岸峭壁上的弯道驶向远方"></div>
+<dl class="industries-list"><div><dt>汽车与出行</dt><dd>跟拍行驶，切入座舱交代空间。</dd></div><div><dt>美妆个护</dt><dd>用膏体和上妆特写呈现质地。</dd></div><div><dt>食品饮料</dt><dd>拍气泡、流动和挂杯的瞬间。</dd></div><div><dt>消费电子</dt><dd>从开合和收纳看结构与便携性。</dd></div><div><dt>家居家电</dt><dd>在取用和装载中看清容量。</dd></div><div><dt>文旅与酒店</dt><dd>跟随旅客抵达、入住和游览。</dd></div></dl>
+</div></div></section>
+<section class="about" id="about" aria-labelledby="about-title"><div class="wrap about-inner">
+<div class="about-top"><a href="#top" class="back-top">回到开场 ↑</a></div>
+<h2 class="section-title reveal" id="about-title"><span>中国起笔，</span><span>世界开场。</span></h2>
+<div class="about-story"><div class="frame harbour"><img src="assets/harbour.webp" loading="lazy" alt="企业宣传片中港口吊机与厂房的远景"></div><div class="about-columns"><p>「一画」取意于石涛。CN 是起点，NEON 是光，ON 是开机。时予良人以一画探索广告的自助制作，让第一次拍片的人也能说清自己的想法。</p><p>我们的目标是从新品上新、门店活动和企业宣传开始，把导演、摄影与后期标准纳入制作流程。让品牌复用自己的场景、人物和产品，持续出片，按模型算力付费。</p><a class="pill" href="#films">回到放映室 <b aria-hidden="true">↗</b></a></div></div>
+<div class="about-sign" aria-hidden="true">CNONEON</div><footer><span>时予良人 · 一画</span></footer>
+</div></section>
+</main>
+<dialog id="player" aria-label="样片播放器"><div class="player-inner"><button id="close-player" class="close-player" type="button" aria-label="关闭播放器">关闭 <span aria-hidden="true">×</span></button><video id="full-film" playsinline controls preload="none"></video></div></dialog>
+</body></html>
