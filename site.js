@@ -136,10 +136,11 @@
     stripFrame=requestAnimationFrame(step);
   }
   function select(delta){go(targetPosition+delta)}
-  function canScrollToFilm(direction){
+  function canScrollToFilm(){
     const rect=shelf.getBoundingClientRect();
-    return (direction>0?index<total-1:index>0) &&
-      rect.top<innerHeight*.52 && rect.bottom>innerHeight*.40;
+    // Wrap around: first <-> last. Claim the wheel whenever the shelf is
+    // centred in the viewport, regardless of which film is current.
+    return rect.top<innerHeight*.52 && rect.bottom>innerHeight*.40;
   }
   document.querySelector('#prev').onclick=()=>select(-1);
   document.querySelector('#next').onclick=()=>select(1);
@@ -180,7 +181,7 @@
     if(!touch.axis){
       if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
       touch.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
-      if(touch.axis==='y'&&!canScrollToFilm(Math.sign(dy))){touch=null;return}
+      if(touch.axis==='y'&&!canScrollToFilm()){touch=null;return}
       cancelAnimationFrame(stripFrame);
     }
     if(!e.cancelable){touch=null;go(targetPosition);return}
