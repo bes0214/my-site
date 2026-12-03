@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>关于一画｜CNoneon</title>
+  <script>
+    const oldChapter = location.hash.slice(1);
+    const links = {intro:'industries', storyboard:'hotel', camera:'camera', lighting:'lighting', finish:'finish', industries:'industries'};
+    location.replace('index.html#' + (Object.hasOwn(links, oldChapter) ? links[oldChapter] : 'industries'));
+  </script>
+  <noscript><meta http-equiv="refresh" content="0;url=index.html#industries"></noscript>
+</head><body><a href="index.html#industries">在首页查看一画的适用行业</a></body></html>

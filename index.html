@@ -1,69 +1,165 @@
 <!doctype html>
-<html lang="zh-CN" data-type="software">
+<html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="page-type" content="software"><meta name="site-kind" content="software"><meta name="theme-color" content="#efeeea">
-<title>一画 CNONEON · AI 广告影像工作室</title>
-<meta name="description" content="说出想推广什么，和一画的 AI 制作团队一起确认剧本与分镜。观看科幻、赛车与时装样片，了解每一镜如何成片。">
-<meta property="og:title" content="一画 CNONEON · AI 广告影像工作室"><meta property="og:description" content="一笔亮起，万象开场。"><meta property="og:image" content="assets/PNMBC.webp">
-<link rel="icon" type="image/svg+xml" href="assets/mark.svg"><link rel="stylesheet" href="style.css?v=20261202c">
-<script src="ring.js?v=20261202c" defer></script><script src="site.js?v=20261202c" defer></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#c6e0ee">
+  <meta name="description" content="一画 CNoneon，时予良人旗下的 AI 商业影像制片平台。沿着粒子镜头探索从一句需求到剧本、分镜和成片的过程。">
+  <title>一画 CNoneon｜一言入镜，万象成形</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="chapters.css">
+  <link rel="preload" as="image" href="assets/brand-loop.webp"><script defer src="assets/portable-art.js"></script><script defer src="brand-art.js"></script><script defer src="particles.js"></script><script defer src="studio.js"></script><script defer src="screening.js"></script>
 </head>
 <body>
-<a class="skip" href="#films">跳到精选样片</a>
-<main>
-<section class="hero-track" data-enter id="top" aria-labelledby="hero-name">
-<div class="hero" data-enter>
-<header class="header wrap">
-<a class="brand" href="#top" aria-label="一画 CNONEON 首页"><svg aria-hidden="true" viewBox="0 0 38 28"><path d="M3 21C2 11 7 3 14 5c7 2 7 17 15 17 5 0 7-8 6-15M3 21C6 25 13 23 17 15c4-9 9-13 15-9" /></svg><span data-edge>CNONEON</span></a>
-<nav aria-label="主导航"><a href="#films"><span data-edge>精选样片</span></a><a href="#process"><span data-edge>制作流程</span></a><a href="#about"><span data-edge>关于一画</span></a></nav>
-</header>
-<div class="word-window"><div class="word-track"><h1 class="word" id="hero-name" aria-label="一画 CNONEON AI 广告影像工作室"><span data-edge>CNONEON</span></h1><div class="word" aria-hidden="true"><span data-edge>IN MOTION</span></div><div class="word" aria-hidden="true"><span data-edge>ON SCREEN</span></div></div></div>
-<div class="sculpture" aria-hidden="true"><img class="ring-poster" src="assets/mobius.webp" alt=""><canvas id="mobius"></canvas></div>
-<div class="hero-foot wrap">
-<div class="hero-intro"><p class="eyebrow"><i></i> AI FILM STUDIO</p><p class="motto"><span data-edge>一笔亮起，万象开场。</span></p><p><span data-edge>说出你想推广什么，从一句话开始拍广告。</span></p></div>
-<div class="hero-actions"><a class="pill" data-rim href="#films"><span data-edge>观看样片</span> <b aria-hidden="true">↘</b></a><span class="scroll-cue"><i></i> 滚动以探索</span></div>
+<div class="scene-backdrop" aria-hidden="true">
+  <div class="night-bed"></div><div class="specks"></div>
+  <canvas id="particles"></canvas>
 </div>
-<div class="hero-progress" aria-hidden="true"><i></i></div>
-</div></section>
-<section class="screening" id="films" aria-labelledby="film-title">
-<div class="wrap screening-inner">
-<div class="screen-copy"><p class="eyebrow light"><i></i> SCREENING ROOM</p><h2 id="film-title" class="reveal"><span>精选样片</span><em>放映室。</em></h2><p class="screen-lede">上下切换样片，点开观看全片。</p>
-<div class="film-controls"><button type="button" id="prev" aria-label="上一支样片">↑</button><output aria-live="polite" id="film-count">01 / 03</output><button type="button" id="next" aria-label="下一支样片">↓</button><button type="button" id="preview-toggle" aria-label="暂停动态封面" aria-pressed="false"><span aria-hidden="true">Ⅱ</span></button></div></div>
-<div class="shelf" tabindex="0" aria-label="动态放映区。使用上下方向键切换封面，按回车播放。">
-<button class="cover" data-pos="0" data-film="0" aria-label="播放科幻样片"><video preload="none" autoplay muted loop playsinline poster="assets/mpJKm.webp" data-src="assets/mpJKm-preview.mp4"></video><span class="cover-play" aria-hidden="true">▶</span></button>
-<button class="cover" data-pos="1" data-film="1" aria-label="播放赛车样片"><video preload="none" autoplay muted loop playsinline poster="assets/PNMBC.webp" data-src="assets/PNMBC-preview.mp4"></video><span class="cover-play" aria-hidden="true">▶</span></button>
-<button class="cover" data-pos="-1" data-film="2" aria-label="播放时装样片"><video preload="none" autoplay muted loop playsinline poster="assets/gQvc5.webp" data-src="assets/gQvc5-preview.mp4"></video><span class="cover-play" aria-hidden="true">▶</span></button></div>
-</div></section>
-<section class="process paper" id="process" aria-labelledby="process-title"><div class="wrap content-wrap">
-<h2 class="section-title reveal" id="process-title"><span>说一句需求，</span><span>确认两次方案。</span></h2>
-<div class="process-layout">
-<div class="frame process-image"><img src="assets/skin.webp" width="1049" height="749" loading="lazy" alt="窗边自然光下的人物面部特写，可见肤色与皮肤纹理"></div>
-<div class="process-text"><blockquote>“帮我给这款面霜做条<br>一分钟的上新广告。”</blockquote>
-<div class="step-tabs" role="tablist" aria-label="查看制作步骤"><button id="tab-script" role="tab" aria-selected="true" aria-controls="step-script">剧本</button><button id="tab-shot" role="tab" aria-selected="false" aria-controls="step-shot" tabindex="-1">分镜</button><button id="tab-cut" role="tab" aria-selected="false" aria-controls="step-cut" tabindex="-1">成片</button></div>
-<div class="step-panel" role="tabpanel" id="step-script" aria-labelledby="tab-script"><h3>先确认，观众要记住什么。</h3><p>把商品图或活动资料交给编剧 Agent。它梳理卖点，写出开场、演示和片尾。想先拍膏体质地，可以在这里改剧本。</p></div>
-<div class="step-panel" role="tabpanel" id="step-shot" aria-labelledby="tab-shot" hidden><h3>再确认，每一镜怎么拍。</h3><p>导演和分镜 Agent 排出景别、布光与动作。看过分镜，确认玻璃瓶的反光、指尖的膏体和上脸时的自然肤色。</p></div>
-<div class="step-panel" role="tabpanel" id="step-cut" aria-labelledby="tab-cut" hidden><h3>方案确认，开始制作。</h3><p>平台按镜头生成画面，逐项审片并修正偏差，再剪辑、对齐旁白、配乐与字幕，组成完整广告。</p></div>
-</div></div></div></section>
-<section class="craft" id="craft" aria-labelledby="craft-title"><div class="wrap craft-layout">
-<div class="craft-copy"><h2 class="section-title reveal" id="craft-title"><span>质感，藏在</span><span>每一镜里。</span></h2>
-<div class="notes">
-<details open><summary>镜头与空间</summary><p>全景交代场景，近景看动作，特写看细节。运镜的方向、速度、停留点和焦点，一起把视线引向产品。</p></details>
-<details><summary>光影与材质</summary><p>主光塑形，补光保留暗部。逐镜检查肤色、皮肤微纹理、玻璃厚度与金属反光，让特写经得起放大。</p></details>
-<details><summary>场景、人物与产品的一致性</summary><p>拍一条 15 秒的收纳盒广告，从开盖、装物到叠放，绑定同一台面与光向、同一位演示者，以及米白盒身、透明盖和双侧卡扣。转场时按分镜切换参考。</p></details></div></div>
-<div class="frame craft-image"><img loading="lazy" src="assets/production-stitch.webp" alt="近景中手与面料的触感、针脚与光影"></div>
-</div></section>
-<section class="industries paper" id="industries" aria-labelledby="industry-title"><div class="wrap content-wrap">
-<h2 class="section-title reveal" id="industry-title"><span>换一个行业，</span><span>换一种拍法。</span></h2>
-<div class="industry-layout"><div class="frame coast"><img loading="lazy" src="assets/coastal-road.webp" alt="汽车沿海岸峭壁上的弯道驶向远方"></div>
-<dl class="industries-list"><div><dt>汽车与出行</dt><dd>跟拍行驶，切入座舱交代空间。</dd></div><div><dt>美妆个护</dt><dd>用膏体和上妆特写呈现质地。</dd></div><div><dt>食品饮料</dt><dd>拍气泡、流动和挂杯的瞬间。</dd></div><div><dt>消费电子</dt><dd>从开合和收纳看结构与便携性。</dd></div><div><dt>家居家电</dt><dd>在取用和装载中看清容量。</dd></div><div><dt>文旅与酒店</dt><dd>跟随旅客抵达、入住和游览。</dd></div></dl>
-</div></div></section>
-<section class="about" id="about" aria-labelledby="about-title"><div class="wrap about-inner">
-<div class="about-top"><a href="#top" class="back-top">回到开场 ↑</a></div>
-<h2 class="section-title reveal" id="about-title"><span>中国起笔，</span><span>世界开场。</span></h2>
-<div class="about-story"><div class="frame harbour"><img src="assets/harbour.webp" loading="lazy" alt="企业宣传片中港口吊机与厂房的远景"></div><div class="about-columns"><p>「一画」取意于石涛。CN 是起点，NEON 是光，ON 是开机。时予良人以一画探索广告的自助制作，让第一次拍片的人也能说清自己的想法。</p><p>我们的目标是从新品上新、门店活动和企业宣传开始，把导演、摄影与后期标准纳入制作流程。让品牌复用自己的场景、人物和产品，持续出片，按模型算力付费。</p><a class="pill" href="#films">回到放映室 <b aria-hidden="true">↗</b></a></div></div>
-<div class="about-sign" aria-hidden="true">CNONEON</div><footer><span>时予良人 · 一画</span></footer>
-</div></section>
+<a class="skip" href="#example">跳至分镜示例</a>
+<header class="mast" id="mast">
+  <a class="brand" href="#opening" aria-label="一画 CNoneon 首页"><b>CNONEON</b><span aria-hidden="true">·</span><strong>一画</strong></a>
+  <nav aria-label="主导航"><a href="#screening">精选样片</a><a href="#storyboard">制作流程</a></nav>
+  <a class="pill accent small" href="#industries">关于一画</a>
+</header>
+<main>
+  <section class="journey" id="opening" aria-label="滚动探索制片过程">
+    <div class="stage">
+      <div class="scene-text first" data-scene="opening" data-cloud="0" data-sky>
+        <h1 class="sr-only">CNONEON · 一画</h1>
+        <div class="hero-foot"><p>一言入镜，万象成形</p><a href="#screening" class="pill accent">观看样片</a></div>
+      </div>
+      <section class="scene-text middle screening" data-scene="screening" data-cloud="1" data-night="1" aria-hidden="true" inert>
+        <div class="screen-copy">
+          <h2 class="screen-title" aria-label="一句话 拍成片"><span aria-hidden="true">一句话</span> <span aria-hidden="true">拍成片</span></h2>
+          <p class="screen-desc">说出你想推广的产品，AI 为你写剧本、排分镜、剪成广告。</p>
+          <div class="reel-controls"><p id="reel-count" aria-live="polite">01 / 06</p><div>
+            <button type="button" id="previous-film" aria-label="上一支样片"><i class="chevron up"></i></button>
+            <button type="button" id="next-film" aria-label="下一支样片"><i class="chevron"></i></button>
+            <button type="button" id="reel-pause" aria-label="暂停样片轮播" aria-pressed="false"></button>
+          </div></div>
+        </div>
+        <div class="reel-wall" role="group" aria-label="精选样片">
+          <div class="reel-deck"></div>
+          <div class="reel-scroll" tabindex="-1">
+            <button type="button" class="play-featured" aria-label="播放当前样片"></button>
+            <div class="reel-spacer" aria-hidden="true"></div>
+          </div>
+          <template id="film-card"><button type="button" class="reel-card" hidden>
+            <img alt="" draggable="false"><video muted playsinline loop preload="none" aria-hidden="true"></video>
+            <span class="play-disc" aria-hidden="true"></span>
+          </button></template>
+        </div>
+      </section>
+      <section data-scene="industries" data-cloud="1.5" data-sky aria-hidden="true" inert class="chapter industries" data-flow="fan" aria-labelledby="industries-title">
+      <div class="spread industry-spread">
+        <div class="chapter-copy">
+          <h2 id="industries-title">零基础也能做<br>不同行业的广告</h2>
+          <p>每个行业都有自己的卖点。一画根据你想讲的内容和发布渠道，决定怎么拍。</p>
+          <div class="industry-actions"><button class="pill accent" data-open-brief>写下我的需求</button><a class="sample-link" href="#screening">观看精选样片</a></div>
+        </div>
+        <div class="industry-gallery">
+          <nav class="industry-stills" aria-label="按画面查看制作示例">
+            <a href="#camera"><img src="assets/about/tracking.webp" alt="" width="773" height="461" decoding="async"><span>汽车跟拍</span></a>
+            <a href="#example"><img src="assets/shot-2.jpg" alt="" width="640" height="360" decoding="async"><span>美妆特写</span></a>
+            <a href="#hotel"><img src="assets/about/arrival.webp" alt="" width="443" height="328" decoding="async"><span>酒店分镜</span></a>
+          </nav>
+          <ul class="sector-index" aria-label="行业示例"><li>食品饮料</li><li>美妆个护</li><li>消费电子</li><li>家居家电</li><li>汽车与出行</li><li>文旅与酒店</li></ul>
+        </div>
+      </div>
+    </section>
+      <div class="scene-text last" data-scene="storyboard" data-cloud="2" aria-hidden="true" inert>
+        <h2>每一镜<br>由你确认</h2>
+        <p class="sub">先确认创意与剧本，再锁定场景、人物和产品，逐镜确认拍法。<br>确认拍法后，再进入生成、剪辑与声音制作。</p>
+        <div class="actions"><a class="pill accent" href="#example">查看逐镜示例</a></div>
+      </div>
+      <section data-scene="hotel" data-cloud="2.18" data-paper=".16" aria-hidden="true" inert class="chapter storyboard" data-flow="frames" aria-labelledby="story-title" data-dark>
+        <div class="spread folio">
+          <h2 id="story-title">开拍前<br><span>先看创意</span><span>和分镜</span></h2>
+
+          <div class="chapter-note"><p>先看脚本和分镜，想改哪里直接说。确认后，一画统一场景、人物和产品参考。</p></div>
+          <figure aria-labelledby="hotel-caption" class="paired-frame">
+          <div class="frame-images">
+            <img src="assets/about/arrival.webp" width="443" height="328" loading="lazy" decoding="async" alt="旅客穿过酒店的石质门廊">
+            <img src="assets/about/door.webp" width="443" height="328" loading="lazy" decoding="async" alt="镜头切近，旅客伸手握住门把手">
+          </div>
+        </figure>
+          <div class="folio-foot"><p><strong>统一参考</strong><span>场景 · 人物 · 产品</span></p><p id="hotel-caption">酒店宣传片 · 分镜示意</p></div>
+        </div>
+      </section>
+      <section data-scene="camera" data-cloud="2.35" data-paper=".38" aria-hidden="true" inert class="chapter camera" data-flow="tracking" aria-labelledby="camera-title" data-dark>
+        <div class="spread folio">
+          <h2 id="camera-title">镜头跟着<br>卖点走</h2>
+
+          <div class="chapter-note"><p>全景交代空间，近景看清动作。一画根据观众要看到的内容，决定机位、运镜和焦点。</p></div>
+          <figure aria-labelledby="camera-caption" class="paired-frame camera-frame">
+          <div class="frame-images">
+            <img src="assets/about/coast.webp" alt="全景中，汽车沿着悬崖与海岸之间的公路驶来" loading="lazy" decoding="async">
+            <img src="assets/about/tracking.webp" alt="从车后跟拍汽车驶过海边弯道" loading="lazy" decoding="async">
+          </div>
+        </figure>
+          <div class="folio-foot"><p><strong>镜头设计</strong><span>机位 · 运镜 · 焦点</span></p><p id="camera-caption">汽车行驶场景 · 全景与跟拍</p></div>
+        </div>
+      </section>
+      <section data-scene="lighting" data-cloud="2.53" data-paper=".52" aria-hidden="true" inert class="chapter lighting" data-flow="light" aria-labelledby="lighting-title" data-dark>
+        <div class="spread folio">
+          <h2 id="lighting-title">光影有层次<br>颜色自然</h2>
+
+          <div class="chapter-note"><p>逐镜定用光、曝光和色调，保留亮部层次、暗部细节和商品本色。</p></div>
+          <figure aria-labelledby="lighting-caption" class="light-still"><img src="assets/about/light.webp" width="1536" height="1024" alt="窗边的侧光照在工匠脸上，也勾出手中金属部件的边缘" loading="lazy" decoding="async"></figure>
+          <div class="folio-foot"><p><strong>画面控制</strong><span>用光 · 曝光 · 色调</span></p><p id="lighting-caption">工坊侧光 · 用光与色调示意</p></div>
+        </div>
+      </section>
+      <section data-scene="finish" data-cloud="2.74" data-paper=".80" aria-hidden="true" inert class="chapter finish" data-flow="cut" aria-labelledby="finish-title" data-dark>
+        <div class="spread folio">
+          <h2 id="finish-title">确认方案<br>自动成片</h2>
+
+          <div class="chapter-note"><p>一画按分镜逐镜制作，再把画面、配音、配乐和字幕剪成完整视频。</p></div>
+          <figure aria-labelledby="finish-caption" class="harbor"><img src="assets/about/harbor.webp" width="1150" height="647" alt="吊机正把货物吊离码头，远处工人沿岸边走过" loading="lazy" decoding="async"></figure>
+          <div class="folio-foot"><p><strong>后期制作</strong><span>画面剪辑 · 配音配乐 · 字幕</span></p><p id="finish-caption">企业宣传片 · 码头作业静帧</p></div>
+        </div>
+      </section>
+      <div class="stage-rail">
+        <button class="pause" id="pause" aria-pressed="false">暂停动效</button>
+      </div>
+    </div>
+  </section>
+  <div class="workspace-track">
+    <div class="ending-stage">
+    <div class="workspace-panel" data-scene="example" data-cloud="3" data-paper="1" aria-hidden="true" inert>
+        <section class="example" id="example">
+          <div class="example-head"><h2>比如：面霜新品该怎么拍？</h2></div>
+          <div class="viewer">
+            <div class="shot-preview">
+              <div class="monitor"><img id="frame-image" src="assets/shot-1.jpg" alt="侧光下的磨砂玻璃面霜瓶"><div class="monitor-info"><span id="frame-index">镜头 01</span><span id="frame-time">00:00 — 00:03</span></div></div>
+              <div class="shot-buttons" aria-label="选择预览镜头"></div>
+            </div>
+            <div class="shot-notes">
+              <div class="quote"><span>客户需求</span><p>“给这款面霜做支上新广告，让人看清膏体的质地。”</p></div>
+              <div class="shot-copy" aria-live="polite"><span id="frame-type">产品近景</span><h3 id="frame-name">新品亮相</h3><p id="frame-note">从石台上的瓶身开始，用窄侧光带出磨砂玻璃的轮廓。</p></div>
+            </div>
+          </div>
+        </section>
+    </div>
+    <section class="closing-screen" id="closing" aria-labelledby="closing-title" aria-hidden="true" inert>
+    <div class="brief-invite">
+      <h2 id="closing-title">你的第一镜，从什么开始？</h2>
+      <button class="pill accent" data-open-brief>写下我的需求</button>
+    </div>
+    <footer role="contentinfo"><a class="brand" href="#opening"><b>CNONEON</b><span class="brand-divider"></span><strong>一画</strong></a><span>时予良人旗下 · AI 商业影像制片平台</span><a href="#opening">回到首页</a></footer>
+    </section>
+    </div>
+  </div>
 </main>
-<dialog id="player" aria-label="样片播放器"><div class="player-inner"><button id="close-player" class="close-player" type="button" aria-label="关闭播放器">关闭 <span aria-hidden="true">×</span></button><video id="full-film" playsinline controls preload="none"></video></div></dialog>
+<dialog id="reel-dialog" aria-label="样片播放器"><div class="player-bar"><button class="player-close" aria-label="关闭播放器">×</button></div><video controls playsinline preload="none"></video></dialog>
+<dialog id="brief-dialog">
+  <div class="dialog-top"><span class="eyebrow"><i></i> 制片体验</span><button class="close" aria-label="关闭需求草稿">×</button></div>
+  <div id="brief-step"><h2>你想推广什么？</h2><p class="dialog-lead">写下推广对象和最想让观众记住的一件事。</p>
+    <form id="brief-form">
+      <label for="brief-text">推广需求</label>
+      <textarea id="brief-text" required minlength="2" maxlength="600" rows="4" placeholder="给新上的面霜拍支广告，重点看清膏体质地。"></textarea>
+      <div class="settings"><label>推广类型<select id="brief-kind"><option>产品上新</option><option>企业宣传</option><option>活动推广</option></select></label><label>成片时长<select id="brief-length"><option value="15">15 秒</option><option value="60">1 分钟</option></select></label></div>
+      <p class="local-hint">本机演示会按所选类型和时长整理拍摄提纲，供你确认与下载。</p>
+      <button class="pill accent" type="submit">整理拍摄提纲</button>
+    </form>
+  </div>
+  <div id="plan-step" hidden><h2>确认拍摄提纲</h2><p id="plan-brief"></p><div class="plan-list" id="plan-list"></div><div class="dialog-actions"><button class="pill quiet" id="back-edit">修改需求</button><button class="pill accent" id="download">下载提纲</button></div></div>
+</dialog>
 </body></html>
