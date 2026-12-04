@@ -38,8 +38,17 @@ dialog{width:min(530px,calc(100vw - 28px));max-height:90svh;overflow:auto;paddin
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition-duration:.01ms!important}}
 /* The opening image and the live particle field share a single projection. */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.stage::before{content:"";position:absolute;inset:0;background:url(assets/brand-loop.webp) center 48% / min(100%,190svh) auto no-repeat;pointer-events:none}
-.stage.art-ready::before{display:none}
+/* Use the same 1586 × 676 projection and centre as the live opening. */
+.stage::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  --opening-width:min(100%,190svh);
+  background:
+    url(assets/opening-poster.webp) center calc(48% - min(.85246vw,1.61967svh)) / var(--opening-width) auto no-repeat,
+    linear-gradient(90deg,#a1c0d3,#b0ccdb) top / 100% 49% no-repeat,
+    linear-gradient(90deg,#c0d9e4,#bed6e4) bottom / 100% 52% no-repeat;
+  transition:opacity 180ms ease-out,visibility 0s 180ms;
+}
+.stage.art-ready::before { opacity:0; visibility:hidden; }
 body{isolation:isolate}
 .scene-backdrop{position:fixed;inset:0;height:100svh;min-height:430px;overflow:hidden;pointer-events:none;z-index:-1;background:linear-gradient(170deg,#a2c1d2,#b8d4e0 55%,#daf0f5)}
 .scene-backdrop::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--wash-weight,0);background:#000;}
@@ -164,3 +173,73 @@ body{isolation:isolate}
   .workspace-panel .viewer,.workspace-panel .shot-notes { gap:8px; }
   .workspace-panel .example-head { margin-bottom:8px; }
 }
+
+.mast-controls { display:flex; align-items:center; gap:10px; }
+.language-switch {
+  display:inline-grid; place-items:center; min-width:38px; height:36px;
+  padding:0 7px; border:1px solid currentColor; border-radius:30px;
+  font:600 12px/1 Arial,sans-serif; letter-spacing:.04em;
+}
+.language-switch:hover { background:rgb(128 152 166 / 15%); }
+html:lang(en) .mast .brand strong { text-transform:uppercase; letter-spacing:-.045em; }
+html:lang(en) .storyboard-heading-line { letter-spacing:inherit; }
+html:lang(en) .stage .screen-title { white-space:normal; }
+html:lang(en) .screen-title span { display:inline-block; white-space:pre; }
+html:lang(en) .folio h2 { font-size:clamp(31px,3.8vw,64px); }
+html:lang(en) .scene-text.last h2 { font-size:clamp(52px,6.2vw,104px); }
+html:lang(en) .about-motto p { letter-spacing:-.045em; }
+@media(max-width:740px){
+  .mast-controls {gap:6px;}
+  .language-switch {min-width:32px;height:34px;}
+  html:lang(en) .folio h2 {font-size:clamp(26px,7vw,42px);}
+  html:lang(en) .folio h2 br {display:initial;}
+  html:lang(en) .scene-text.last h2 {font-size:clamp(40px,10vw,72px);}
+  html:lang(en) .mast nav a {white-space:nowrap;}
+}
+@media(max-width:460px){
+  .mast {gap:6px;padding-inline:12px;}
+  .mast .brand {gap:4px;}
+  .mast .brand-mark {width:32px;}
+  .mast-controls .small {padding-inline:10px;}
+  html:lang(en) .mast .brand strong {font-size:14px;}
+}
+@media(max-width:360px){
+  .mast {padding-inline:8px;gap:4px;}
+  .mast .brand-mark {width:26px;}
+  .mast .brand b {font-size:19px;}
+  .mast-controls {gap:4px;}
+}
+
+@media (max-width:740px) {
+  .closing-screen .brief-invite {
+    gap:clamp(70px,15svh,148px);
+    padding-block:clamp(72px,16svh,150px) 24px;
+  }
+}
+@media (max-width:360px) {
+  .mast nav a,.mast-controls .small { white-space:nowrap; }
+  .mast .small { font-size:12px; padding-inline:7px; }
+  .mast nav a { font-size:11px; }
+  .mast .brand strong { font-size:14px; }
+  .mast .brand-mark { width:24px; }
+  .mast .language-switch { min-width:28px; padding-inline:4px; }
+}
+
+
+/* The case study sits above the same particle canvas as the other chapters. */
+.workspace-panel .example,
+.workspace-panel .shot-notes,
+.workspace-panel .quote :is(span,p),
+.workspace-panel .shot-copy :is(span,p),
+.workspace-panel .monitor-info { color:#fff; }
+.workspace-panel .quote { border-color:#ffffff52; }
+.workspace-panel .shot-buttons button[aria-pressed="true"] { border-color:#fff; }
+.mast.case-study { color:#fff; }
+.mast.case-study .accent { color:#fff; background:#181818; box-shadow:inset 0 0 0 1px #ffffff80; }
+
+#brief-email {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px;
+  width:fit-content; max-width:100%; margin-top:20px; padding:12px 0 2px;
+  border-top:1px solid #c4d5df; font-size:.94rem; color:#334e60;
+}
+#brief-email strong { color:#153f60; text-decoration:underline; text-underline-offset:3px; }

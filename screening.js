@@ -1,7 +1,12 @@
 (() => {
   const films=[
-    ['mpJKm','实验室'],['PNMBC','赛道'],['gQvc5','时装'],
-    ['3143','太空'],['3099','城堡'],['3022','骑士']
+    ['mpJKm',siteCopy('实验室', "Laboratory")],['PNMBC',siteCopy('赛道', "Racetrack")],['gQvc5',siteCopy('时装', "Fashion")],
+    ['3143',siteCopy('太空', "Space")],['3099',siteCopy('城堡', "Castle")],['3022',siteCopy('骑士', "Knight")],
+    ['dec04-01',siteCopy('西部骑行', "Western Riders")],
+    ['dec04-02',siteCopy('敞篷跑车', "Convertible")],
+    ['UUdUo',siteCopy('冰球', "Ice Hockey")],
+    ['fLM0Y',siteCopy('驭龙', "Dragon Flight")],
+    ['b6vEM',siteCopy('街头回眸', "Street Portrait")]
   ];
   const stage=document.querySelector('.stage');
   const section=document.querySelector('.screening');
@@ -60,7 +65,7 @@
   function run(){
     for(const card of cards)updateVideo(card);
     rotation.setAttribute('aria-pressed',String(stopped));
-    rotation.setAttribute('aria-label',stopped?'播放样片轮播':'暂停样片轮播');
+    rotation.setAttribute('aria-label',stopped?siteCopy('播放样片轮播', "Resume film rotation"):siteCopy('暂停样片轮播', "Pause film rotation"));
     scheduleRotation();
   }
 
@@ -73,7 +78,7 @@
     if(selected!==current){
       const previous=cards[selected];
       selected=current;updateVideo(previous);
-      counter.textContent=String(current+1).padStart(2,'0')+' / 06';
+      counter.textContent=String(current+1).padStart(2,'0')+' / '+String(films.length).padStart(2,'0');
     }
     for(const card of cards){
       const {button,index}=card;
@@ -108,8 +113,8 @@
         button.tabIndex=covered?-1:0;
         button.setAttribute('aria-hidden',String(covered));
         if(role==='featured')updateVideo(card);
-        if(role==='featured')playFeatured.setAttribute('aria-label','播放样片：'+card.name);
-        button.setAttribute('aria-label',(role==='featured'?'播放样片：':'切换到样片：')+card.name);
+        if(role==='featured')playFeatured.setAttribute('aria-label',siteCopy('播放样片：', "Play film: ")+card.name);
+        button.setAttribute('aria-label',(role==='featured'?siteCopy('播放样片：', "Play film: "):siteCopy('切换到样片：', "Switch to film: "))+card.name);
       }
     }
   }
@@ -230,7 +235,7 @@
   function openFilm(){
     returnFocus=document.activeElement;
     full.src=asset(selected,'.mp4');full.poster=asset(selected,'.webp');
-    player.setAttribute('aria-label',films[selected][1]+' 样片播放器');
+    player.setAttribute('aria-label',films[selected][1]+siteCopy(' 样片播放器', " film player"));
     player.showModal();document.body.style.overflow='hidden';run();full.play().catch(()=>{});
   }
   playFeatured.onclick=openFilm;

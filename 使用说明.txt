@@ -5,8 +5,12 @@
 3. 从首页向下滚动即可观看。第二屏是精选样片，第三屏是行业介绍。
 
 Windows 可在 ZIP 上右键选择“全部解压缩”。macOS 双击 ZIP 即可解压。
-网页、图片、六部样片、字体与粒子动效均已随包提供，断网也可浏览。
+网页、图片、十二部样片、字体与粒子动效均已随包提供，断网也可浏览。
 移动或转发时请复制整个 CNoneon 文件夹，或直接转发 ZIP。
 
 此包适用于本地演示，也可以将 CNoneon 文件夹内的内容放到静态网页服务器。
 在网页里填写的需求草稿由当前浏览器保存。需要带走拍摄提纲时，可在页面里下载。
+
+右上角的 EN / ZH 可在同一章节切换语言，也可直接打开 en.html 进入英文版。
+
+English: Extract the entire ZIP, open the CNoneon folder, and double-click en.html. Use EN / ZH in the top-right corner to switch languages. Both editions work offline.

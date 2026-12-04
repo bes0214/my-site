@@ -15,7 +15,7 @@
   <meta name="description" content="一画 CNoneon，时予良人旗下的 AI 商业影像制片平台。沿着粒子镜头探索从一句需求到剧本、分镜和成片的过程。">
   <title>一画 CNoneon｜一言入镜，万象成形</title>
   <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="chapters.css">
-  <link rel="preload" as="image" href="assets/brand-loop.webp"><script defer src="assets/portable-art.js"></script><script defer src="brand-art.js"></script><script defer src="pearl-surface.js"></script><script defer src="opening-volume.js"></script><script defer src="particles.js"></script><script defer src="studio.js"></script><script defer src="screening.js"></script>
+  <link rel="preload" as="image" fetchpriority="high" href="assets/opening-poster.webp"><script defer src="assets/portable-art.js"></script><script defer src="language.js"></script><script defer src="brand-art.js"></script><script defer src="pearl-surface.js"></script><script defer src="opening-volume.js"></script><script defer src="particles.js"></script><script defer src="studio.js"></script><script defer src="screening.js"></script>
   <link rel="stylesheet" href="about-dialog.css">
   <script defer src="about-dialog.js"></script>
 </head>
@@ -27,7 +27,7 @@
 <header class="mast" id="mast">
   <a class="brand" href="#opening" aria-label="一画 CNoneon 首页"><img class="brand-mark" src="assets/crack-cyan-blue-sand.png" alt=""><b>CNONEON</b><span aria-hidden="true">·</span><strong>一画</strong></a>
   <nav aria-label="主导航"><a href="#screening">精选样片</a><a href="#storyboard">制作流程</a></nav>
-  <button type="button" class="pill accent small" id="open-about" aria-haspopup="dialog" aria-controls="about-dialog">关于我们</button>
+  <div class="mast-controls"><button type="button" class="pill accent small" id="open-about" aria-haspopup="dialog" aria-controls="about-dialog">关于我们</button><a class="language-switch" id="language-switch" href="en.html" hreflang="en" aria-label="切换至英文版">EN</a></div>
 </header>
 <main>
   <section class="journey" id="opening" aria-label="滚动探索制片过程">
@@ -40,7 +40,7 @@
         <div class="screen-copy">
           <h2 class="screen-title" aria-label="一句话 拍成片"><span aria-hidden="true">一句话</span> <span aria-hidden="true">拍成片</span></h2>
           <p class="screen-desc">说出你想推广的产品，AI 为你写剧本、排分镜、剪成广告。</p>
-          <div class="reel-controls"><p id="reel-count" aria-live="polite">01 / 06</p><div>
+          <div class="reel-controls"><p id="reel-count" aria-live="polite">01 / 11</p><div>
             <button type="button" id="previous-film" aria-label="上一支样片"><i class="chevron up"></i></button>
             <button type="button" id="next-film" aria-label="下一支样片"><i class="chevron"></i></button>
             <button type="button" id="reel-pause" aria-label="暂停样片轮播" aria-pressed="false"></button>
@@ -99,6 +99,7 @@
           <h2 id="camera-title">镜头跟着<br>卖点走</h2>
 
           <div class="chapter-note"><p>全景交代空间，近景看清动作。一画根据观众要看到的内容，决定机位、运镜和焦点。</p></div>
+          <div class="camera-sculpture" aria-hidden="true"></div>
           <figure aria-labelledby="camera-caption" class="paired-frame camera-frame">
           <div class="frame-images">
             <img src="assets/about/coast.webp" alt="全景中，汽车沿着悬崖与海岸之间的公路驶来" loading="lazy" decoding="async">
@@ -133,7 +134,7 @@
   </section>
   <div class="workspace-track">
     <div class="ending-stage">
-    <div class="workspace-panel" data-scene="example" data-cloud="3" data-paper="1" aria-hidden="true" inert>
+    <div class="workspace-panel" data-scene="example" data-dark data-cloud="3" data-paper="1" aria-hidden="true" inert>
         <section class="example" id="example">
           <div class="example-head"><h2>比如：面霜新品该怎么拍？</h2></div>
           <div class="viewer">
@@ -153,7 +154,7 @@
       <h2 id="closing-title">你的第一镜，从什么开始？</h2>
       <button class="pill accent" data-open-brief>写下我的需求</button>
     </div>
-    <footer role="contentinfo"><a class="brand" href="#opening"><b>CNONEON</b><span class="brand-divider"></span><strong>一画</strong></a><span>南京时予良人网络科技有限公司旗下 · AI 商业影像制片平台</span><a class="footer-email" href="mailto:sunsheng@cnoneon.com">联系我们：sunsheng@cnoneon.com</a><a href="#opening">回到首页</a></footer>
+    <footer role="contentinfo"><a class="brand" href="#opening"><b>CNONEON</b><span class="brand-divider"></span><strong>一画</strong></a><span>南京时予良人网络科技有限公司旗下 · AI 商业影像制片平台</span><button type="button" class="contact-footer-button" id="footer-contact" aria-haspopup="dialog" aria-controls="contact-cards">联系我们</button><a href="#opening">回到首页</a></footer>
     </section>
     </div>
   </div>
@@ -170,6 +171,7 @@
       <div class="about-tabs" role="tablist" aria-label="关于一画">
         <button type="button" role="tab" id="tab-studio" aria-selected="true" aria-controls="about-studio">平台介绍</button>
         <button type="button" role="tab" id="tab-name" aria-selected="false" tabindex="-1" aria-controls="about-name">名字的由来</button>
+        <button type="button" role="tab" id="tab-contact" aria-selected="false" tabindex="-1" aria-controls="about-contact">联系我们</button>
       </div>
       <section role="tabpanel" id="about-studio" aria-labelledby="tab-studio" tabindex="0">
         <h3>从一句需求，到一支成片</h3>
@@ -181,8 +183,26 @@
         <p>「一画」取意于石涛《苦瓜和尚画语录》中的「一画者，众有之本，万象之根」。剧本、镜头和剪辑，都从这一笔展开。</p>
         <dl class="about-words"><div><dt>CNONE</dt><dd>将 China No. 1 拼入五个字母，寄托从中国出发、争做行业第一的志向。</dd></div><div><dt>NEON</dt><dd>霓虹的光，让影像世界从黑场中显现。</dd></div><div><dt>EON</dt><dd>漫长的时间，给未来留一点想象。</dd></div><div><dt>ON</dt><dd>通电，开机。说出需求，制作由此开始。</dd></div></dl>
       </section>
+      <section role="tabpanel" id="about-contact" aria-labelledby="tab-contact" tabindex="0" hidden>
+        <div class="contact-emails">
+          <div><span>事业部：</span><a href="mailto:sunsheng@cnoneon.com">sunsheng@cnoneon.com</a></div>
+          <div><span>视觉效果部：</span><a href="mailto:lesoleil@cnoneon.com">lesoleil@cnoneon.com</a></div>
+        </div>
+        <button type="button" id="wecom-button" class="pill accent small" aria-haspopup="dialog" aria-controls="contact-cards">企业微信</button>
+        <div id="wecom-preview" popover="manual" aria-hidden="true">
+        <img src="assets/contact/sunsheng.jpg" alt="企业微信 · sunsheng@cnoneon.com" loading="lazy">
+        <img src="assets/contact/lesoleil.jpg" alt="企业微信 · lesoleil@cnoneon.com" loading="lazy">
+        </div>
+      </section>
       <footer class="about-signature">南京时予良人网络科技有限公司</footer>
     </div>
+  </div>
+</dialog>
+<dialog id="contact-cards" aria-label="企业微信">
+  <button type="button" class="contact-close" aria-label="关闭名片" autofocus>×</button>
+  <div class="contact-card-images">
+        <img src="assets/contact/sunsheng.jpg" alt="企业微信 · sunsheng@cnoneon.com" loading="lazy">
+        <img src="assets/contact/lesoleil.jpg" alt="企业微信 · lesoleil@cnoneon.com" loading="lazy">
   </div>
 </dialog>
 <dialog id="reel-dialog" aria-label="样片播放器"><div class="player-bar"><button class="player-close" aria-label="关闭播放器">×</button></div><video controls playsinline preload="none"></video></dialog>
@@ -192,10 +212,13 @@
     <form id="brief-form">
       <label for="brief-text">推广需求</label>
       <textarea id="brief-text" required minlength="2" maxlength="600" rows="4" placeholder="给新上的面霜拍支广告，重点看清膏体质地。"></textarea>
-      <div class="settings"><label>推广类型<select id="brief-kind"><option>产品上新</option><option>企业宣传</option><option>活动推广</option></select></label><label>成片时长<select id="brief-length"><option value="15">15 秒</option><option value="60">1 分钟</option></select></label></div>
+      <div class="settings"><label>推广类型<select id="brief-kind"><option>产品上新</option><option>企业宣传</option><option>活动推广</option></select></label><label>成片时长<select id="brief-length"></select></label></div>
       <p class="local-hint">本机演示会按所选类型和时长整理拍摄提纲，供你确认与下载。</p>
       <button class="pill accent" type="submit">整理拍摄提纲</button>
     </form>
+    <a id="brief-email" href="mailto:sunsheng@cnoneon.com">
+      <span>将需求发给事业部</span><strong>sunsheng@cnoneon.com</strong>
+    </a>
   </div>
   <div id="plan-step" hidden><h2>确认拍摄提纲</h2><p id="plan-brief"></p><div class="plan-list" id="plan-list"></div><div class="dialog-actions"><button class="pill quiet" id="back-edit">修改需求</button><button class="pill accent" id="download">下载提纲</button></div></div>
 </dialog>

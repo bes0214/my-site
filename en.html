@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <script>
+    // Old about-preview links now lead to the opening scene.
+    const entryUrl = new URL(location.href);
+    if (entryUrl.searchParams.has('about')) {
+      entryUrl.searchParams.delete('about');
+      entryUrl.hash = '';
+      location.replace(entryUrl.href);
+    }
+  </script>
+  <meta name="theme-color" content="#c6e0ee">
+  <meta name="description" content="CNoneon is Shiyu Liangren’s AI platform for commercial filmmaking. Follow a brief from its first line through script, storyboard and final cut.">
+  <title>CNoneon | One line. One world.</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="chapters.css">
+  <link rel="preload" as="image" fetchpriority="high" href="assets/opening-poster.webp"><script defer src="assets/portable-art.js"></script><script defer src="language.js"></script><script defer src="brand-art.js"></script><script defer src="pearl-surface.js"></script><script defer src="opening-volume.js"></script><script defer src="particles.js"></script><script defer src="studio.js"></script><script defer src="screening.js"></script>
+  <link rel="stylesheet" href="about-dialog.css">
+  <script defer src="about-dialog.js"></script>
+</head>
+<body>
+<div class="scene-backdrop" aria-hidden="true">
+  <div class="night-bed"></div><div class="specks"></div>
+  <canvas id="particles"></canvas>
+</div>
+<header class="mast" id="mast">
+  <a class="brand" href="#opening" aria-label="CNoneon home"><img class="brand-mark" src="assets/crack-cyan-blue-sand.png" alt=""><b>CNONEON</b><span aria-hidden="true">·</span><strong lang="zh-CN">一画</strong></a>
+  <nav aria-label="Main navigation"><a href="#screening">Films</a><a href="#storyboard">Our process</a></nav>
+  <div class="mast-controls"><button type="button" class="pill accent small" id="open-about" aria-haspopup="dialog" aria-controls="about-dialog">About us</button><a class="language-switch" id="language-switch" href="index.html" hreflang="zh-CN" aria-label="Switch to Chinese">ZH</a></div>
+</header>
+<main>
+  <section class="journey" id="opening" aria-label="Explore the filmmaking process">
+    <div class="stage">
+      <div class="scene-text first" data-scene="opening" data-cloud="0" data-sky>
+        <h1 class="sr-only">CNONEON · <span lang="zh-CN">一画</span></h1>
+        <div class="hero-foot"><p>One line. One world.</p><a href="#screening" class="pill accent">Watch sample films</a></div>
+      </div>
+      <section class="scene-text middle screening" data-scene="screening" data-cloud="1" data-night="1" aria-hidden="true" inert>
+        <div class="screen-copy">
+          <h2 class="screen-title" aria-label="One line. One film."><span aria-hidden="true">One line.</span> <span aria-hidden="true">One film.</span></h2>
+          <p class="screen-desc">Tell us what you want to promote. Our AI writes the script, plans the shots and edits your ad.</p>
+          <div class="reel-controls"><p id="reel-count" aria-live="polite">01 / 11</p><div>
+            <button type="button" id="previous-film" aria-label="Previous film"><i class="chevron up"></i></button>
+            <button type="button" id="next-film" aria-label="Next film"><i class="chevron"></i></button>
+            <button type="button" id="reel-pause" aria-label="Pause film rotation" aria-pressed="false"></button>
+          </div></div>
+        </div>
+        <div class="reel-wall" role="group" aria-label="Films">
+          <div class="reel-deck"></div>
+          <div class="reel-scroll" tabindex="-1">
+            <button type="button" class="play-featured" aria-label="Play featured film"></button>
+            <div class="reel-spacer" aria-hidden="true"></div>
+          </div>
+          <template id="film-card"><button type="button" class="reel-card" hidden>
+            <img alt="" draggable="false"><video muted playsinline loop preload="none" aria-hidden="true"></video>
+            <span class="play-disc" aria-hidden="true"></span>
+          </button></template>
+        </div>
+      </section>
+      <section data-scene="industries" data-cloud="1.5" data-sky aria-hidden="true" inert class="chapter industries" data-flow="fan" aria-labelledby="industries-title">
+      <div class="spread industry-spread">
+        <div class="chapter-copy">
+          <h2 id="industries-title">Make an ad<br>for your industry</h2>
+          <p>You can make an ad without any filmmaking experience. We plan the shoot around what makes your product stand out and where your ad will run.</p>
+          <div class="industry-actions"><button class="pill accent" data-open-brief>Start a brief</button><a class="sample-link" href="#screening">Watch our films</a></div>
+        </div>
+        <div class="industry-gallery">
+          <nav class="industry-stills" aria-label="Browse examples by scene">
+            <a href="#camera"><img src="assets/about/tracking.webp" alt="" width="773" height="461" decoding="async"><span>Car tracking shot</span></a>
+            <a href="#example"><img src="assets/shot-2.jpg" alt="" width="640" height="360" decoding="async"><span>Beauty close-up</span></a>
+            <a href="#hotel"><img src="assets/about/arrival.webp" alt="" width="443" height="328" decoding="async"><span>Hotel storyboard</span></a>
+          </nav>
+          <ul class="sector-index" aria-label="Industries"><li>Food &amp; drink</li><li>Beauty &amp; personal care</li><li>Consumer tech</li><li>Home &amp; appliances</li><li>Cars &amp; mobility</li><li>Travel &amp; hotels</li></ul>
+        </div>
+      </div>
+    </section>
+      <div class="scene-text last" data-scene="storyboard" data-cloud="2" aria-hidden="true" inert>
+        <h2><span class="storyboard-heading-line">Every shot,</span><br>your call</h2>
+        <p class="sub">Start with the concept and script. Then review the setting, cast and product details for each shot.<br>Once you approve the storyboard, we generate the footage, edit it and add sound.</p>
+        <div class="actions"><a class="pill accent" href="#example">See the shot breakdown</a></div>
+      </div>
+      <section data-scene="hotel" data-cloud="2.18" data-paper=".16" aria-hidden="true" inert class="chapter storyboard" data-flow="frames" aria-labelledby="story-title" data-dark>
+        <div class="spread folio">
+          <h2 id="story-title">Before we shoot,<br><span>review the idea</span> <span>and storyboard</span></h2>
+
+          <div class="chapter-note"><p>Review the script and storyboard and tell us what you’d change. Once you approve them, we lock in the visual references for the setting, cast and product.</p></div>
+          <figure aria-labelledby="hotel-caption" class="paired-frame">
+          <div class="frame-images">
+            <img src="assets/about/arrival.webp" width="443" height="328" loading="lazy" decoding="async" alt="A guest walks through a hotel's stone entrance">
+            <img src="assets/about/door.webp" width="443" height="328" loading="lazy" decoding="async" alt="A closer shot of the guest reaching for the door handle">
+          </div>
+        </figure>
+          <div class="folio-foot"><p><strong>Visual references</strong><span>Setting · Cast · Product</span></p><p id="hotel-caption">Hotel film · Storyboard</p></div>
+        </div>
+      </section>
+      <section data-scene="camera" data-cloud="2.35" data-paper=".38" aria-hidden="true" inert class="chapter camera" data-flow="tracking" aria-labelledby="camera-title" data-dark>
+        <div class="spread folio">
+          <h2 id="camera-title">Put the feature<br>in focus</h2>
+
+          <div class="chapter-note"><p>A wide shot sets the scene. A close-up reveals the action. What viewers need to see guides where we place the camera, how it moves and what stays in focus.</p></div>
+          <div class="camera-sculpture" aria-hidden="true"></div>
+          <figure aria-labelledby="camera-caption" class="paired-frame camera-frame">
+          <div class="frame-images">
+            <img src="assets/about/coast.webp" alt="A wide shot of a car driving along a coastal cliff road" loading="lazy" decoding="async">
+            <img src="assets/about/tracking.webp" alt="The camera follows a car around a coastal bend" loading="lazy" decoding="async">
+          </div>
+        </figure>
+          <div class="folio-foot"><p><strong>Shot design</strong><span>Camera position · Movement · Focus</span></p><p id="camera-caption">Coastal drive · Wide and tracking shots</p></div>
+        </div>
+      </section>
+      <section data-scene="lighting" data-cloud="2.53" data-paper=".52" aria-hidden="true" inert class="chapter lighting" data-flow="light" aria-labelledby="lighting-title" data-dark>
+        <div class="spread folio">
+          <h2 id="lighting-title">Layered light,<br>true color</h2>
+
+          <div class="chapter-note"><p>We set lighting, exposure and tone for each shot to preserve highlights, shadow detail and the product’s original color.</p></div>
+          <figure aria-labelledby="lighting-caption" class="light-still"><img src="assets/about/light.webp" width="1536" height="1024" alt="Window light catches a craftsperson’s face and the edge of a metal part in his hand" loading="lazy" decoding="async"></figure>
+          <div class="folio-foot"><p><strong>Image control</strong><span>Lighting · Exposure · Tone</span></p><p id="lighting-caption">Workshop · Side lighting</p></div>
+        </div>
+      </section>
+      <section data-scene="finish" data-cloud="2.74" data-paper=".80" aria-hidden="true" inert class="chapter finish" data-flow="cut" aria-labelledby="finish-title" data-dark>
+        <div class="spread folio">
+          <h2 id="finish-title">From approval<br>to final cut</h2>
+
+          <div class="chapter-note"><p>Once you approve the storyboard, CNoneon automatically generates the shots and edits them together with voice-over, music and captions.</p></div>
+          <figure aria-labelledby="finish-caption" class="harbor"><img src="assets/about/harbor.webp" width="1150" height="647" alt="A crane lifts cargo from the dock as workers walk along the waterfront" loading="lazy" decoding="async"></figure>
+          <div class="folio-foot"><p><strong>Post-production</strong><span>Editing · Voice-over · Music · Captions</span></p><p id="finish-caption">Corporate film · Dockside still</p></div>
+        </div>
+      </section>
+      <div class="stage-rail">
+        <button class="pause" id="pause" aria-pressed="false">Pause motion</button>
+      </div>
+    </div>
+  </section>
+  <div class="workspace-track">
+    <div class="ending-stage">
+    <div class="workspace-panel" data-scene="example" data-dark data-cloud="3" data-paper="1" aria-hidden="true" inert>
+        <section class="example" id="example">
+          <div class="example-head"><h2>How would you film a new face cream?</h2></div>
+          <div class="viewer">
+            <div class="shot-preview">
+              <div class="monitor"><img id="frame-image" src="assets/shot-1.jpg" alt="A frosted glass cream jar lit from the side"><div class="monitor-info"><span id="frame-index">Shot 01</span><span id="frame-time">00:00 — 00:03</span></div></div>
+              <div class="shot-buttons" aria-label="Choose a shot to preview"></div>
+            </div>
+            <div class="shot-notes">
+              <div class="quote"><span>Client brief</span><p>“Make a launch ad for our face cream. We want people to see its texture.”</p></div>
+              <div class="shot-copy" aria-live="polite"><span id="frame-type">Product close-up</span><h3 id="frame-name">Product reveal</h3><p id="frame-note">Open on the jar on a stone plinth. A narrow beam of side light traces the outline of the frosted glass.</p></div>
+            </div>
+          </div>
+        </section>
+    </div>
+    <section class="closing-screen" id="closing" aria-labelledby="closing-title" aria-hidden="true" inert>
+    <div class="brief-invite">
+      <h2 id="closing-title">What would you like to film?</h2>
+      <button class="pill accent" data-open-brief>Start a brief</button>
+    </div>
+    <footer role="contentinfo"><a class="brand" href="#opening"><b>CNONEON</b><span class="brand-divider"></span><strong lang="zh-CN">一画</strong></a><span>An AI filmmaking platform by Nanjing Shiyu Liangren Network Technology Co., Ltd.</span><button type="button" class="contact-footer-button" id="footer-contact" aria-haspopup="dialog" aria-controls="contact-cards">Contact us</button><a href="#opening">Back to top</a></footer>
+    </section>
+    </div>
+  </div>
+</main>
+<dialog id="about-dialog" aria-labelledby="about-title">
+  <div class="about-wrap">
+    <header class="about-hero">
+      <div class="about-brand"><b>CNoneon</b><span>Yihua</span></div>
+      <button type="button" class="about-close" aria-label="Close About us" autofocus>×</button>
+      <div class="about-motto"><p>One line.<br>One world.</p><span>AI filmmaking</span></div>
+    </header>
+    <div class="about-body">
+      <h2 class="sr-only" id="about-title">About CNoneon</h2>
+      <div class="about-tabs" role="tablist" aria-label="About CNoneon">
+        <button type="button" role="tab" id="tab-studio" aria-selected="true" aria-controls="about-studio">The platform</button>
+        <button type="button" role="tab" id="tab-name" aria-selected="false" tabindex="-1" aria-controls="about-name">Our name</button>
+        <button type="button" role="tab" id="tab-contact" aria-selected="false" tabindex="-1" aria-controls="about-contact">Contact us</button>
+      </div>
+      <section role="tabpanel" id="about-studio" aria-labelledby="tab-studio" tabindex="0">
+        <h3>From a one-line brief to a finished film</h3>
+        <p>CNoneon is Shiyu Liangren’s AI platform for commercial filmmaking. Tell us what you want to promote. Our AI production agent develops the concept, writes the script and creates the storyboard.</p>
+        <p>Before production, we agree on the setting, cast, product and approach to each shot. We then generate the footage, edit it and add voice-over and captions to deliver a 15-second ad or a one-minute promotional film.</p>
+      </section>
+      <section role="tabpanel" id="about-name" aria-labelledby="tab-name" tabindex="0" hidden>
+        <h3>Your first words are our first brushstroke.</h3>
+        <p>Yihua means “one brushstroke.” The name draws on the painter Shitao’s idea that all forms begin with a single stroke. For us, that first stroke is your brief. It shapes the script, the shots and the edit.</p>
+        <dl class="about-words"><div><dt>CNONE</dt><dd>Read CN, NO and ONE in sequence, with the N and O each doing double duty. The result, CNONE, echoes “China No. 1” and our ambition to lead the field from our base in China.</dd></div><div><dt>NEON</dt><dd>Neon light brings a world of images out of the dark.</dd></div><div><dt>EON</dt><dd>A long span of time, with room to imagine what comes next.</dd></div><div><dt>ON</dt><dd>“On” is the moment the camera starts rolling. For us, it starts with your idea.</dd></div></dl>
+      </section>
+      <section role="tabpanel" id="about-contact" aria-labelledby="tab-contact" tabindex="0" hidden>
+        <div class="contact-emails">
+          <div><span>Marketing Department: </span><a href="mailto:sunsheng@cnoneon.com">sunsheng@cnoneon.com</a></div>
+          <div><span>Visual Effects Department: </span><a href="mailto:lesoleil@cnoneon.com">lesoleil@cnoneon.com</a></div>
+        </div>
+        <button type="button" id="wecom-button" class="pill accent small" aria-haspopup="dialog" aria-controls="contact-cards">WeCom</button>
+        <div id="wecom-preview" popover="manual" aria-hidden="true">
+        <img src="assets/contact/sunsheng.jpg" alt="WeCom · sunsheng@cnoneon.com" loading="lazy">
+        <img src="assets/contact/lesoleil.jpg" alt="WeCom · lesoleil@cnoneon.com" loading="lazy">
+        </div>
+      </section>
+      <footer class="about-signature">Nanjing Shiyu Liangren Network Technology Co., Ltd.</footer>
+    </div>
+  </div>
+</dialog>
+<dialog id="contact-cards" aria-label="WeCom">
+  <button type="button" class="contact-close" aria-label="Close contact cards" autofocus>×</button>
+  <div class="contact-card-images">
+        <img src="assets/contact/sunsheng.jpg" alt="WeCom · sunsheng@cnoneon.com" loading="lazy">
+        <img src="assets/contact/lesoleil.jpg" alt="WeCom · lesoleil@cnoneon.com" loading="lazy">
+  </div>
+</dialog>
+<dialog id="reel-dialog" aria-label="Film player"><div class="player-bar"><button class="player-close" aria-label="Close player">×</button></div><video controls playsinline preload="none"></video></dialog>
+<dialog id="brief-dialog">
+  <div class="dialog-top"><span class="eyebrow"><i></i> Shot planner</span><button class="close" aria-label="Close brief">×</button></div>
+  <div id="brief-step"><h2>What would you like to promote?</h2><p class="dialog-lead">Describe what you want to promote and the one thing viewers should remember.</p>
+    <form id="brief-form">
+      <label for="brief-text">Your brief</label>
+      <textarea id="brief-text" required minlength="2" maxlength="600" rows="4" placeholder="Make a launch ad for our face cream, with a close look at its texture."></textarea>
+      <div class="settings"><label>Campaign type<select id="brief-kind"><option value="产品上新">Product launch</option><option value="企业宣传">Corporate film</option><option value="活动推广">Event promotion</option></select></label><label>Film length<select id="brief-length"></select></label></div>
+      <p class="local-hint">This demo creates a shot outline on your device using the campaign type and film length you choose. You can edit your brief or download the outline.</p>
+      <button class="pill accent" type="submit">Build my outline</button>
+    </form>
+    <a id="brief-email" href="mailto:sunsheng@cnoneon.com">
+      <span>Email your brief to the Marketing Department</span><strong>sunsheng@cnoneon.com</strong>
+    </a>
+  </div>
+  <div id="plan-step" hidden><h2>Review your shot outline</h2><p id="plan-brief"></p><div class="plan-list" id="plan-list"></div><div class="dialog-actions"><button class="pill quiet" id="back-edit">Edit brief</button><button class="pill accent" id="download">Download outline</button></div></div>
+</dialog>
+</body></html>

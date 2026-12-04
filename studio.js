@@ -8,7 +8,7 @@
   const chapters = Array.from(document.querySelectorAll('[data-scene]'), el => ({
     el, key: el.dataset.scene, flow: el.dataset.flow,
     dark:el.hasAttribute('data-dark'), sky:Number(el.hasAttribute('data-sky')),
-    textAreas:el.querySelectorAll('.industry-spread .chapter-copy,.industry-gallery'),
+    textAreas:el.querySelectorAll('.industry-spread .chapter-copy,.industry-gallery,.camera h2,.camera .chapter-note,.camera .folio-foot p'),
     cloud: Number(el.dataset.cloud), paper: Number(el.dataset.paper || 0), night: Number(el.dataset.night || 0)
   }));
   const last = chapters.length - 1;
@@ -20,8 +20,8 @@
   const lerp = (a,b,t) => a + (b-a)*t;
   function smooth(x) { x=clamp(x); return x*x*(3-2*x); }
   const maskRects=new Float32Array(4*4);
-  const industry=chapters.find(chapter=>chapter.key==='industries');
-  const industryRects=new Float32Array(16);
+  const maskedChapters=chapters.filter(chapter=>chapter.textAreas.length);
+  for(const chapter of maskedChapters)chapter.rects=new Float32Array(16);
   const rail=stage.querySelector('.stage-rail');
   let active=-1,updateFrame=0,range=1,journeyTop=0,closingSpan=1,viewHeight=1;
   let stops=[],turnFrame=0,settleTimer,gestureTimer;
@@ -31,14 +31,17 @@
   function measureEnding(){
     range=Math.max(1,journey.offsetHeight-stage.offsetHeight);
     journeyTop=journey.getBoundingClientRect().top+scrollY;
-    const frame=industry.el.getBoundingClientRect(),view=backdrop.getBoundingClientRect();
+    const view=backdrop.getBoundingClientRect();
     viewHeight=view.height;
-    industryRects.fill(-4);
-    industry.textAreas.forEach((area,i)=>{
-      const r=area.getBoundingClientRect();
-      industryRects.set([(r.left-frame.left)/view.width,(r.top-frame.top)/view.height,
-                         (r.right-frame.left)/view.width,(r.bottom-frame.top)/view.height],4*i);
-    });
+    for(const chapter of maskedChapters){
+      const frame=chapter.el.getBoundingClientRect();
+      chapter.rects.fill(-4);
+      chapter.textAreas.forEach((area,i)=>{
+        const r=area.getBoundingClientRect();
+        chapter.rects.set([(r.left-frame.left)/view.width,(r.top-frame.top)/view.height,
+                          (r.right-frame.left)/view.width,(r.bottom-frame.top)/view.height],4*i);
+      });
+    }
     const step=range/last;
     stops=chapters.map((_,i)=>journeyTop+i*step);
     const scroller=document.scrollingElement;
@@ -69,13 +72,14 @@
     rail.style.opacity=String(.8*(1-leave));
     stage.classList.toggle('reel-ready',Math.abs(position-screening)<.12 && !turnFrame && performance.now()-lastWheel>180);
     stage.classList.toggle('night',darkness>.53);
-    const wash=lerp(Number(a.dark),Number(b.dark),mix);
+    const closing=clamp((y-stops[last])/closingSpan);
+    const wash=lerp(Number(a.dark),Number(b.dark),mix)*(1-smooth(closing));
     const darkInkSurface=wash>.49;
+    mast.classList.toggle('case-study',index===last && darkInkSurface);
     mast.classList.toggle('night',darkness>.53||darkInkSurface);
     stage.classList.toggle('dark-chapter',darkInkSurface);
     mast.classList.toggle('paper',lowerPage>0&&!darkInkSurface);
 
-    const closing=clamp((y-stops[last])/closingSpan);
     const caseExit=smooth(closing/.57);
     const inviteEnter=smooth((closing-.35)/.6);
     workspace.style.translate='0 '+(reduced.matches?0:-42*caseExit).toFixed(2)+'px';
@@ -104,15 +108,15 @@
       el.style.opacity=alpha;
       if(i!==last) el.style.translate='0 '+(reduced.matches?0:shift.toFixed(2))+'px';
     });
-    // Only the industry index softens its particles beneath the content.
+    const chapter=chapters[index];
     let protection=0;
-    if(chapters[index]===industry){
+    if(chapter.rects){
       const shift=reduced.matches?0:-(position-index)*40/viewHeight;
-      maskRects.set(industryRects);
-      for(let i=0;i<industry.textAreas.length;i++){
+      maskRects.set(chapter.rects);
+      for(let i=0;i<chapter.textAreas.length;i++){
         maskRects[4*i+1]+=shift;maskRects[4*i+3]+=shift;
       }
-      protection=Number(industry.el.style.opacity);
+      protection=Number(chapter.el.style.opacity);
     }
     window.particleScene?.set(lerp(a.cloud,b.cloud,mix),a.flow,b.flow,mix,flowWeight,sky,closing,maskRects,protection);
     if(active!==index) {
@@ -245,28 +249,28 @@
   }
   measureEnding();
   const endingResize=new ResizeObserver(measureEnding);
-  for(const el of [journey,stage,backdrop,...industry.textAreas])endingResize.observe(el);
+  for(const el of [journey,stage,backdrop,...maskedChapters.flatMap(chapter=>Array.from(chapter.textAreas))])endingResize.observe(el);
   window.addEventListener('resize',measureEnding);
   document.fonts.ready.then(measureEnding);
   update();
   if(location.hash) requestAnimationFrame(()=>jumpToHash(true));
 
   const shots=[
-    ['新品亮相','产品近景','从石台上的瓶身开始，用窄侧光带出磨砂玻璃的轮廓。','侧光下的磨砂玻璃面霜瓶','00:00 — 00:03'],
-    ['膏体质地','微距特写','镜头移到瓶口上方，柔光扫过膏体的弧面，让细小的纹理显现。','打开的面霜瓶与膏体纹理','00:03 — 00:07'],
-    ['上脸演示','人物近景','跟着指尖看面霜推开。保持上一镜的用光方向，保留自然肤色与肌理。','人物将面霜抹在脸颊','00:07 — 00:12'],
-    ['上新片尾','产品定镜','回到同一只面霜瓶，用静止的画面给片尾信息留出时间。','合盖的面霜瓶与石台','00:12 — 00:15']
+    [siteCopy('新品亮相', "Product reveal"),siteCopy('产品近景', "Product close-up"),siteCopy('从石台上的瓶身开始，用窄侧光带出磨砂玻璃的轮廓。', "Open on the jar on a stone plinth. A narrow beam of side light traces the outline of the frosted glass."),siteCopy('侧光下的磨砂玻璃面霜瓶', "A frosted glass cream jar lit from the side"),'00:00 — 00:03'],
+    [siteCopy('膏体质地', "Cream texture"),siteCopy('微距特写', "Macro close-up"),siteCopy('镜头移到瓶口上方，柔光扫过膏体的弧面，让细小的纹理显现。', "Move above the open jar. Soft light reveals the fine ridges in the cream."),siteCopy('打开的面霜瓶与膏体纹理', "The open jar and the texture of the cream"),'00:03 — 00:07'],
+    [siteCopy('上脸演示', "Application"),siteCopy('人物近景', "Close-up on the face"),siteCopy('跟着指尖看面霜推开。保持上一镜的用光方向，保留自然肤色与肌理。', "Follow the fingertips as they smooth the cream over the cheek. Keep the light consistent and the skin tone and texture natural."),siteCopy('人物将面霜抹在脸颊', "A person applies cream to their cheek"),'00:07 — 00:12'],
+    [siteCopy('上新片尾', "Closing frame"),siteCopy('产品定镜', "Static product shot"),siteCopy('回到同一只面霜瓶，用静止的画面给片尾信息留出时间。', "Return to the same jar and hold the shot long enough for viewers to read the launch details."),siteCopy('合盖的面霜瓶与石台', "The closed cream jar on a stone plinth"),'00:12 — 00:15']
   ];
   const holder=document.querySelector('.shot-buttons');
   function selectShot(i){
     const [name,type,note,alt,time]=shots[i];
     document.getElementById('frame-image').src='assets/shot-'+(i+1)+'.jpg';
     document.getElementById('frame-image').alt=alt;
-    for(const [id,value] of Object.entries({'frame-type':type,'frame-index':'镜头 0'+(i+1),'frame-time':time,'frame-name':name,'frame-note':note}))document.getElementById(id).textContent=value;
+    for(const [id,value] of Object.entries({'frame-type':type,'frame-index':siteCopy('镜头 0', "Shot 0")+(i+1),'frame-time':time,'frame-name':name,'frame-note':note}))document.getElementById(id).textContent=value;
     [...holder.children].forEach((btn,j)=>btn.setAttribute('aria-pressed',String(j===i)));
   }
   for(const [i,shot] of shots.entries()){
-    const button=document.createElement('button');button.setAttribute('aria-label','镜头 '+(i+1)+' · '+shot[0]);
+    const button=document.createElement('button');button.setAttribute('aria-label',siteCopy('镜头 ', "Shot ")+(i+1)+' · '+shot[0]);
     const img=new Image();img.alt='';img.src='assets/shot-'+(i+1)+'.jpg';button.append(img);
     button.onclick=()=>selectShot(i);holder.append(button);
   }
@@ -277,13 +281,21 @@
   const input=document.getElementById('brief-text'),kind=document.getElementById('brief-kind'),length=document.getElementById('brief-length');
   const briefStep=document.getElementById('brief-step'),planStep=document.getElementById('plan-step');
   const templates={
-    '产品上新':[['先看产品','用完整产品和包装让观众认出推广对象。'],['看清卖点','选一个细节，用特写展示材质、结构或用法。'],['回到使用','用真实使用动作说明这个细节带来的价值。'],['留下行动','用产品全貌收尾，留出新品信息的位置。']],
-    '企业宣传':[['企业做什么','从客户使用产品或服务的场景开场。'],['怎样完成','用工序、现场或团队协作交代业务过程。'],['如何核验','用获准公开的质检或交付资料支撑关键描述。'],['联系入口','用经确认的合作入口与企业名称收尾。']],
-    '活动推广':[['先看结果','让观众先看到参加活动可以体验什么。'],['走进现场','呈现场地、材料或活动的主要环节。'],['参与方式','用实际动作演示参与过程与所需准备。'],['报名信息','给已确认的时间、地点和报名入口留足阅读时间。']]
+    '产品上新':[[siteCopy('先看产品', "Introduce the product"),siteCopy('用完整产品和包装让观众认出推广对象。', "Show the whole product and its packaging so viewers recognize it.")],[siteCopy('看清卖点', "Show the detail"),siteCopy('选一个细节，用特写展示材质、结构或用法。', "Use a close-up to show a material, a feature or how the product works.")],[siteCopy('回到使用', "Put it to use"),siteCopy('用真实使用动作说明这个细节带来的价值。', "Show someone using the product so the benefit is visible in action.")],[siteCopy('留下行动', "Close on the product"),siteCopy('用产品全貌收尾，留出新品信息的位置。', "End on the full product with space for the launch details.")]],
+    '企业宣传':[[siteCopy('企业做什么', "Introduce the business"),siteCopy('从客户使用产品或服务的场景开场。', "Open with a customer using the product or service.")],[siteCopy('怎样完成', "Show the process"),siteCopy('用工序、现场或团队协作交代业务过程。', "Show the work on site, the production steps or the team in action.")],[siteCopy('如何核验', "Support the claim"),siteCopy('用获准公开的质检或交付资料支撑关键描述。', "Use quality checks or delivery records cleared for public release.")],[siteCopy('联系入口', "Make contact easy"),siteCopy('用经确认的合作入口与企业名称收尾。', "Close with the company name and its confirmed contact details.")]],
+    '活动推广':[[siteCopy('先看结果', "Lead with the experience"),siteCopy('让观众先看到参加活动可以体验什么。', "Show what attendees can experience at the event.")],[siteCopy('走进现场', "Take viewers inside"),siteCopy('呈现场地、材料或活动的主要环节。', "Introduce the venue, materials or main activities.")],[siteCopy('参与方式', "Show how to join"),siteCopy('用实际动作演示参与过程与所需准备。', "Demonstrate how to take part and what to bring.")],[siteCopy('报名信息', "Show registration details"),siteCopy('给已确认的时间、地点和报名入口留足阅读时间。', "Give viewers time to read the confirmed time, location and registration details.")]]
   };
+  for (let seconds = 10; seconds <= 600; seconds += 10) {
+    let label = seconds + siteCopy(' 秒', ' seconds');
+    if (seconds % 60 === 0) {
+      const minutes = seconds / 60;
+      label += siteCopy('（' + minutes + ' 分钟）', ' (' + minutes + (minutes === 1 ? ' minute)' : ' minutes)'));
+    }
+    length.add(new Option(label, String(seconds)));
+  }
   let draftOutput='';
   function save(){try{localStorage.setItem('cnoneon.particle.brief.v1',JSON.stringify({text:input.value,kind:kind.value,length:length.value}));}catch{}}
-  try{const v=JSON.parse(localStorage.getItem('cnoneon.particle.brief.v1')||'null');if(v){input.value=String(v.text||'').slice(0,600);if(Object.hasOwn(templates,v.kind))kind.value=v.kind;if(['15','60'].includes(v.length))length.value=v.length;}}catch{}
+  try{const v=JSON.parse(localStorage.getItem('cnoneon.particle.brief.v1')||'null');if(v){input.value=String(v.text||'').slice(0,600);if(Object.hasOwn(templates,v.kind))kind.value=v.kind;if(Array.from(length.options).some(option=>option.value===String(v.length)))length.value=v.length;}}catch{}
   [input,kind,length].forEach(el=>el.addEventListener('input',save));
   function edit(){briefStep.hidden=false;planStep.hidden=true;input.focus();}
   document.querySelectorAll('[data-open-brief]').forEach(btn=>btn.onclick=()=>{dialog.showModal();document.body.style.overflow='hidden';edit();});
@@ -291,17 +303,49 @@
   dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();});
   dialog.addEventListener('close',()=>{document.body.style.overflow='';});
   document.getElementById('back-edit').onclick=edit;
+  function validateBrief(){
+    input.setCustomValidity(input.value.trim().length < 2
+      ? siteCopy('请写下至少两个字的推广需求。', 'Please enter at least two characters for your brief.')
+      : '');
+    return form.reportValidity();
+  }
+
+  const emailLink=document.getElementById('brief-email');
+  const recipient=emailLink.getAttribute('href');
+  function updateEmailDraft(){
+    const campaign=kind.selectedOptions[0].textContent;
+    const duration=length.selectedOptions[0].textContent;
+    const subject=siteCopy('一画制片需求', 'CNoneon production brief')+' · '+campaign+' · '+duration;
+    const body=[
+      siteCopy('推广类型：', 'Campaign type: ')+campaign,
+      siteCopy('成片时长：', 'Film length: ')+duration,
+      '',
+      siteCopy('推广需求：', 'Your brief:'),
+      input.value.trim().replace(/\r?\n/g, '\r\n')
+    ].join('\r\n');
+    emailLink.href=recipient+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+  }
+  form.addEventListener('input',updateEmailDraft);
+  emailLink.addEventListener('click',event=>{
+    if(!validateBrief()){event.preventDefault();return;}
+    updateEmailDraft();
+  });
+  updateEmailDraft();
+
   form.addEventListener('submit',e=>{
-    e.preventDefault();const brief=input.value.trim();
-    if(brief.length<2){input.setCustomValidity('请写下至少两个字的推广需求。');input.reportValidity();return;}
-    save();const total=Number(length.value);const cuts=total===15?[0,3,7,12,15]:[0,10,28,48,60];
-    const lines=[kind.value+' · '+total+' 秒','推广需求：'+brief,''];
+    e.preventDefault();
+    if(!validateBrief())return;
+    const brief=input.value.trim();
+    save();
+    const total = Number(length.value);
+    const cuts = [0, 10, 28, 48, 60].map(second => Math.round(second * total / 60));
+    const lines=[kind.selectedOptions[0].textContent+' · '+length.selectedOptions[0].textContent,siteCopy('推广需求：', "Brief: ")+brief,''];
     const plan=document.getElementById('plan-list');plan.replaceChildren();
     for(const [i,[name,notes]] of templates[kind.value].entries()){
-      const range=cuts[i]+'–'+cuts[i+1]+' 秒';
+      const range=cuts[i]+'–'+cuts[i+1]+siteCopy(' 秒', " sec");
       const article=document.createElement('article'),time=document.createElement('small'),head=document.createElement('b'),p=document.createElement('p');
       time.textContent=range;head.textContent=name;p.textContent=notes;article.append(time,head,p);plan.append(article);
-      lines.push(range+'｜'+name,notes,'');
+      lines.push(range+siteCopy('｜', " | ")+name,notes,'');
     }
     document.getElementById('plan-brief').textContent=lines[0]+' · '+brief;
     draftOutput=lines.join('\n');briefStep.hidden=true;planStep.hidden=false;document.getElementById('download').focus();
@@ -309,7 +353,7 @@
   input.addEventListener('input',()=>input.setCustomValidity(''));
   document.getElementById('download').onclick=()=>{
     const url=URL.createObjectURL(new Blob(['\uFEFF'+draftOutput],{type:'text/plain;charset=utf-8'}));
-    const a=document.createElement('a');a.href=url;a.download='一画-拍摄提纲.txt';document.body.append(a);a.click();a.remove();
+    const a=document.createElement('a');a.href=url;a.download=siteCopy('一画-拍摄提纲.txt', "CNoneon-shot-outline.txt");document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   };
   // Preserve earlier shared links that opened the brief at the final example.
