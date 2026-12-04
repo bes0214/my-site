@@ -2,22 +2,32 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <script>
+    // Old about-preview links now lead to the opening scene.
+    const entryUrl = new URL(location.href);
+    if (entryUrl.searchParams.has('about')) {
+      entryUrl.searchParams.delete('about');
+      entryUrl.hash = '';
+      location.replace(entryUrl.href);
+    }
+  </script>
   <meta name="theme-color" content="#c6e0ee">
   <meta name="description" content="一画 CNoneon，时予良人旗下的 AI 商业影像制片平台。沿着粒子镜头探索从一句需求到剧本、分镜和成片的过程。">
   <title>一画 CNoneon｜一言入镜，万象成形</title>
   <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="chapters.css">
-  <link rel="preload" as="image" href="assets/brand-loop.webp"><script defer src="assets/portable-art.js"></script><script defer src="brand-art.js"></script><script defer src="particles.js"></script><script defer src="studio.js"></script><script defer src="screening.js"></script>
+  <link rel="preload" as="image" href="assets/brand-loop.webp"><script defer src="assets/portable-art.js"></script><script defer src="brand-art.js"></script><script defer src="pearl-surface.js"></script><script defer src="opening-volume.js"></script><script defer src="particles.js"></script><script defer src="studio.js"></script><script defer src="screening.js"></script>
+  <link rel="stylesheet" href="about-dialog.css">
+  <script defer src="about-dialog.js"></script>
 </head>
 <body>
 <div class="scene-backdrop" aria-hidden="true">
   <div class="night-bed"></div><div class="specks"></div>
   <canvas id="particles"></canvas>
 </div>
-<a class="skip" href="#example">跳至分镜示例</a>
 <header class="mast" id="mast">
-  <a class="brand" href="#opening" aria-label="一画 CNoneon 首页"><b>CNONEON</b><span aria-hidden="true">·</span><strong>一画</strong></a>
+  <a class="brand" href="#opening" aria-label="一画 CNoneon 首页"><img class="brand-mark" src="assets/crack-cyan-blue-sand.png" alt=""><b>CNONEON</b><span aria-hidden="true">·</span><strong>一画</strong></a>
   <nav aria-label="主导航"><a href="#screening">精选样片</a><a href="#storyboard">制作流程</a></nav>
-  <a class="pill accent small" href="#industries">关于一画</a>
+  <button type="button" class="pill accent small" id="open-about" aria-haspopup="dialog" aria-controls="about-dialog">关于我们</button>
 </header>
 <main>
   <section class="journey" id="opening" aria-label="滚动探索制片过程">
@@ -66,7 +76,7 @@
       </div>
     </section>
       <div class="scene-text last" data-scene="storyboard" data-cloud="2" aria-hidden="true" inert>
-        <h2>每一镜<br>由你确认</h2>
+        <h2><span class="storyboard-heading-line">每一镜</span><br>由你确认</h2>
         <p class="sub">先确认创意与剧本，再锁定场景、人物和产品，逐镜确认拍法。<br>确认拍法后，再进入生成、剪辑与声音制作。</p>
         <div class="actions"><a class="pill accent" href="#example">查看逐镜示例</a></div>
       </div>
@@ -143,11 +153,38 @@
       <h2 id="closing-title">你的第一镜，从什么开始？</h2>
       <button class="pill accent" data-open-brief>写下我的需求</button>
     </div>
-    <footer role="contentinfo"><a class="brand" href="#opening"><b>CNONEON</b><span class="brand-divider"></span><strong>一画</strong></a><span>时予良人旗下 · AI 商业影像制片平台</span><a href="#opening">回到首页</a></footer>
+    <footer role="contentinfo"><a class="brand" href="#opening"><b>CNONEON</b><span class="brand-divider"></span><strong>一画</strong></a><span>南京时予良人网络科技有限公司旗下 · AI 商业影像制片平台</span><a class="footer-email" href="mailto:sunsheng@cnoneon.com">联系我们：sunsheng@cnoneon.com</a><a href="#opening">回到首页</a></footer>
     </section>
     </div>
   </div>
 </main>
+<dialog id="about-dialog" aria-labelledby="about-title">
+  <div class="about-wrap">
+    <header class="about-hero">
+      <div class="about-brand"><b>CNoneon</b><span>一画</span></div>
+      <button type="button" class="about-close" aria-label="关闭关于我们" autofocus>×</button>
+      <div class="about-motto"><p>一言入镜，<br>万象成形。</p><span lang="en">One line. One world.</span></div>
+    </header>
+    <div class="about-body">
+      <h2 class="sr-only" id="about-title">关于我们 · 一画 CNoneon</h2>
+      <div class="about-tabs" role="tablist" aria-label="关于一画">
+        <button type="button" role="tab" id="tab-studio" aria-selected="true" aria-controls="about-studio">平台介绍</button>
+        <button type="button" role="tab" id="tab-name" aria-selected="false" tabindex="-1" aria-controls="about-name">名字的由来</button>
+      </div>
+      <section role="tabpanel" id="about-studio" aria-labelledby="tab-studio" tabindex="0">
+        <h3>从一句需求，到一支成片</h3>
+        <p>一画 CNoneon 是时予良人旗下的 AI 商业影像制片平台。告诉我们你想推广什么，制片 Agent 便从这句话出发，构思创意、写剧本、排分镜。</p>
+        <p>开拍前，先确定场景、人物、产品和每一镜的拍法。随后完成画面生成、剪辑、配音与字幕，交付 15 秒广告或 1 分钟宣传片。</p>
+      </section>
+      <section role="tabpanel" id="about-name" aria-labelledby="tab-name" tabindex="0" hidden>
+        <h3>客户的第一句话，是创作的第一笔。</h3>
+        <p>「一画」取意于石涛《苦瓜和尚画语录》中的「一画者，众有之本，万象之根」。剧本、镜头和剪辑，都从这一笔展开。</p>
+        <dl class="about-words"><div><dt>CNONE</dt><dd>将 China No. 1 拼入五个字母，寄托从中国出发、争做行业第一的志向。</dd></div><div><dt>NEON</dt><dd>霓虹的光，让影像世界从黑场中显现。</dd></div><div><dt>EON</dt><dd>漫长的时间，给未来留一点想象。</dd></div><div><dt>ON</dt><dd>通电，开机。说出需求，制作由此开始。</dd></div></dl>
+      </section>
+      <footer class="about-signature">南京时予良人网络科技有限公司</footer>
+    </div>
+  </div>
+</dialog>
 <dialog id="reel-dialog" aria-label="样片播放器"><div class="player-bar"><button class="player-close" aria-label="关闭播放器">×</button></div><video controls playsinline preload="none"></video></dialog>
 <dialog id="brief-dialog">
   <div class="dialog-top"><span class="eyebrow"><i></i> 制片体验</span><button class="close" aria-label="关闭需求草稿">×</button></div>

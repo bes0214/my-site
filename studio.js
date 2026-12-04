@@ -3,8 +3,6 @@
   const journey=document.querySelector('.journey');
   const backdrop=document.querySelector('.scene-backdrop');
   const closingScreen=document.getElementById('closing');
-  const endingTrack=document.querySelector('.workspace-track');
-  const endingStage=document.querySelector('.ending-stage');
   const workspace=document.querySelector('.workspace-panel');
   const mast=document.getElementById('mast');
   const chapters = Array.from(document.querySelectorAll('[data-scene]'), el => ({
@@ -22,17 +20,38 @@
   const lerp = (a,b,t) => a + (b-a)*t;
   function smooth(x) { x=clamp(x); return x*x*(3-2*x); }
   const maskRects=new Float32Array(4*4);
-  let active = -1, updateFrame = 0, caseOverflow=0;
+  const industry=chapters.find(chapter=>chapter.key==='industries');
+  const industryRects=new Float32Array(16);
+  const rail=stage.querySelector('.stage-rail');
+  let active=-1,updateFrame=0,range=1,journeyTop=0,closingSpan=1,viewHeight=1;
+  let stops=[],turnFrame=0,settleTimer,gestureTimer;
+  let lastWheel=-Infinity,wheelDirection=0,wheelTravel=0,wheelCommitted=false;
+  let reverseTravel=0,tailMinimum=Infinity,previousDelta=0,committedAt=-Infinity,turnTarget=null;
+  let touch=null;
   function measureEnding(){
-    caseOverflow=Math.max(0,workspace.offsetHeight-endingStage.offsetHeight);
-    endingTrack.style.setProperty('--case-overflow',caseOverflow+'px');
+    range=Math.max(1,journey.offsetHeight-stage.offsetHeight);
+    journeyTop=journey.getBoundingClientRect().top+scrollY;
+    const frame=industry.el.getBoundingClientRect(),view=backdrop.getBoundingClientRect();
+    viewHeight=view.height;
+    industryRects.fill(-4);
+    industry.textAreas.forEach((area,i)=>{
+      const r=area.getBoundingClientRect();
+      industryRects.set([(r.left-frame.left)/view.width,(r.top-frame.top)/view.height,
+                         (r.right-frame.left)/view.width,(r.bottom-frame.top)/view.height],4*i);
+    });
+    const step=range/last;
+    stops=chapters.map((_,i)=>journeyTop+i*step);
+    const scroller=document.scrollingElement;
+    const end=Math.min(stops[last]+step,scroller.scrollHeight-scroller.clientHeight);
+    closingSpan=Math.max(1,end-stops[last]);
+    stops.push(end);
     schedule();
   }
 
   function update() {
     updateFrame = 0;
-    const range = Math.max(1, journey.offsetHeight - stage.offsetHeight);
-    const position = clamp(-journey.getBoundingClientRect().top / range) * last;
+    const y=window.scrollY;
+    const position = clamp((y-journeyTop)/range)*last;
     const first = Math.min(Math.floor(position),last-1);
     const a = chapters[first], b = chapters[first+1];
     const mix = smooth(position-first);
@@ -45,9 +64,10 @@
     const sky = lerp(a.sky,b.sky,mix);
     backdrop.classList.toggle('studio-light',sky<1);
     backdrop.style.setProperty('--darkness',darkness.toFixed(4));
-    document.body.style.setProperty('--lower-page',paper.toFixed(4));
-    stage.style.setProperty('--process-visibility',(1-leave).toFixed(4));
-    stage.classList.toggle('reel-ready',Math.abs(position-screening)<.12);
+    backdrop.style.setProperty('--lower-page',paper.toFixed(4));
+    mast.style.setProperty('--lower-page',paper.toFixed(4));
+    rail.style.opacity=String(.8*(1-leave));
+    stage.classList.toggle('reel-ready',Math.abs(position-screening)<.12 && !turnFrame && performance.now()-lastWheel>180);
     stage.classList.toggle('night',darkness>.53);
     const wash=lerp(Number(a.dark),Number(b.dark),mix);
     const darkInkSurface=wash>.49;
@@ -55,19 +75,18 @@
     stage.classList.toggle('dark-chapter',darkInkSurface);
     mast.classList.toggle('paper',lowerPage>0&&!darkInkSurface);
 
-    const step=range/last;
-    const endingOffset=-endingTrack.getBoundingClientRect().top-step;
-    const readOffset=Math.min(caseOverflow,Math.max(0,endingOffset));
-    const closing=clamp((endingOffset-caseOverflow)/step);
+    const closing=clamp((y-stops[last])/closingSpan);
     const caseExit=smooth(closing/.57);
     const inviteEnter=smooth((closing-.35)/.6);
-    workspace.style.translate='0 '+(-readOffset-(reduced.matches?0:42*caseExit)).toFixed(2)+'px';
+    workspace.style.translate='0 '+(reduced.matches?0:-42*caseExit).toFixed(2)+'px';
     workspace.style.scale=reduced.matches?'1':String(1-.028*caseExit);
     closingScreen.style.visibility=closing>0?'visible':'hidden';
     closingScreen.style.opacity=inviteEnter;
     closingScreen.style.translate='0 '+(reduced.matches?0:38*(1-inviteEnter)).toFixed(2)+'px';
-    closingScreen.inert=closing<.55;
-    closingScreen.setAttribute('aria-hidden',String(closingScreen.inert));
+    if(closingScreen.inert!==(closing<.55)){
+      closingScreen.inert=closing<.55;
+      closingScreen.setAttribute('aria-hidden',String(closingScreen.inert));
+    }
     backdrop.style.setProperty('--wash-weight',wash);
     chapters.forEach(({el}, i) => {
       const distance=position-i;
@@ -80,20 +99,21 @@
         alpha=enter*(1-caseExit);
       }
       // Keep the outgoing and incoming text off each other; the particles bridge the gap.
+      if(alpha===0 && el.style.visibility==='hidden')return;
       el.style.visibility=alpha>0?'visible':'hidden';
       el.style.opacity=alpha;
       if(i!==last) el.style.translate='0 '+(reduced.matches?0:shift.toFixed(2))+'px';
     });
     // Only the industry index softens its particles beneath the content.
-    const view=backdrop.getBoundingClientRect();
-    const areas=chapters[index].textAreas;
-    maskRects.fill(-4);
-    for(let i=0;i<areas.length;i++){
-      const r=areas[i].getBoundingClientRect();
-      maskRects.set([(r.left-view.left)/view.width,(r.top-view.top)/view.height,
-                     (r.right-view.left)/view.width,(r.bottom-view.top)/view.height],4*i);
+    let protection=0;
+    if(chapters[index]===industry){
+      const shift=reduced.matches?0:-(position-index)*40/viewHeight;
+      maskRects.set(industryRects);
+      for(let i=0;i<industry.textAreas.length;i++){
+        maskRects[4*i+1]+=shift;maskRects[4*i+3]+=shift;
+      }
+      protection=Number(industry.el.style.opacity);
     }
-    const protection=areas.length?Number(chapters[index].el.style.opacity):0;
     window.particleScene?.set(lerp(a.cloud,b.cloud,mix),a.flow,b.flow,mix,flowWeight,sky,closing,maskRects,protection);
     if(active!==index) {
       active=index;
@@ -110,26 +130,108 @@
     }
   }
   function schedule() { if(!updateFrame) updateFrame=requestAnimationFrame(update); }
-  function jump(key,instant=false) {
-    const i=keys.indexOf(key);
-    if(i<0) return;
-    const top=journey.offsetTop+(journey.offsetHeight-stage.offsetHeight)*i/last;
-    window.scrollTo({top,behavior:instant||reduced.matches?'instant':'smooth'});
+  function goToStop(index,instant=false){
+    if(index<0 || index>=stops.length)return;
+    cancelAnimationFrame(turnFrame);turnFrame=0;turnTarget=null;
+    clearTimeout(settleTimer);
+    const from=scrollY,start=performance.now();
+    const closing=index===stops.length-1;
+    const target=()=>stops[closing?stops.length-1:Math.min(index,stops.length-1)];
+    if(instant || reduced.matches || Math.abs(target()-from)<2){
+      window.scrollTo({top:target(),behavior:'instant'});schedule();return;
+    }
+    turnTarget=index;
+    const duration=Math.min(530,260+175*Math.sqrt(Math.abs(target()-from)/Math.max(viewHeight,1)));
+    function advance(now){
+      const t=clamp((now-start)/duration);
+      window.scrollTo({top:lerp(from,target(),1-(1-t)**3),behavior:'instant'});
+      if(t<1)turnFrame=requestAnimationFrame(advance);
+      else {turnFrame=0;turnTarget=null;}
+      cancelAnimationFrame(updateFrame);update();
+    }
+    turnFrame=requestAnimationFrame(advance);
   }
+  function nearestStop(){
+    return stops.reduce((best,y,i)=>Math.abs(y-scrollY)<Math.abs(stops[best]-scrollY)?i:best,0);
+  }
+  function stepPage(direction){
+    if(!turnFrame)goToStop(nearestStop()+direction);
+  }
+  function jump(key,instant=false){goToStop(keys.indexOf(key),instant);}
   function jumpToHash(instant=false) {
     const hash=location.hash.slice(1);
     if(hash==='intro') {
       history.replaceState(history.state,'','#industries');
       jump('industries',instant);
     } else if(hash==='closing') {
-      const top=endingTrack.getBoundingClientRect().top+window.scrollY+endingTrack.offsetHeight-endingStage.offsetHeight;
-      window.scrollTo({top,behavior:instant||reduced.matches?'instant':'smooth'});
+      goToStop(stops.length-1,instant);
     } else {
       jump(hash==='script'?'storyboard':hash,instant);
     }
   }
-  window.addEventListener('scroll',schedule,{passive:true});
-  window.addEventListener('resize',schedule);
+  function localControl(target){
+    return target.closest?.('dialog,.reel-ready .reel-scroll');
+  }
+  window.addEventListener('wheel',event=>{
+    if(event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || !event.deltaY ||
+       Math.abs(event.deltaX)>Math.abs(event.deltaY) || localControl(event.target))return;
+    if(event.cancelable)event.preventDefault();
+    const now=performance.now(),gap=now-lastWheel;
+    const direction=Math.sign(event.deltaY);
+    const unit=event.deltaMode===1?16:event.deltaMode===2?viewHeight:1;
+    const delta=Math.abs(event.deltaY)*unit;
+    // A new push may arrive before the previous animation or inertial tail ends.
+    const pulse=gap>=65 && (event.deltaMode!==0 || delta>=48);
+    if(wheelCommitted && now-committedAt>90)tailMinimum=Math.min(tailMinimum,delta);
+    const renewed=wheelCommitted && now-committedAt>170 && tailMinimum<=8 &&
+                  delta>=18 && delta>=tailMinimum*2.5 && delta>previousDelta;
+    if(wheelCommitted && direction!==wheelDirection && gap<=155 && event.deltaMode===0){
+      reverseTravel+=delta;
+      if(reverseTravel<18)return;
+    }else reverseTravel=0;
+    if(gap>155 || pulse || renewed || direction!==wheelDirection){
+      wheelTravel=direction!==wheelDirection?Math.max(0,reverseTravel-delta):0;
+      reverseTravel=0;wheelCommitted=false;
+    }
+    wheelDirection=direction;lastWheel=now;previousDelta=delta;
+    wheelTravel+=delta;
+    clearTimeout(gestureTimer);gestureTimer=setTimeout(schedule,190);
+    if(wheelCommitted || wheelTravel<18 && event.deltaMode===0)return;
+    wheelCommitted=true;committedAt=now;tailMinimum=Infinity;
+    const base=turnTarget??nearestStop();
+    const next=base+direction;
+    if(next>=0 && next<stops.length)goToStop(next);
+  },{passive:false});
+  window.addEventListener('touchstart',event=>{
+    touch=event.touches.length===1 && !localControl(event.target)
+      ? {x:event.touches[0].clientX,y:event.touches[0].clientY,turned:false}:null;
+  },{passive:true});
+  window.addEventListener('touchmove',event=>{
+    if(!touch || event.touches.length!==1)return;
+    const dx=touch.x-event.touches[0].clientX,dy=touch.y-event.touches[0].clientY;
+    if(!touch.turned && Math.abs(dx)>Math.abs(dy))return;
+    if(event.cancelable)event.preventDefault();
+    if(!touch.turned && Math.abs(dy)>=24){touch.turned=true;stepPage(Math.sign(dy));}
+  },{passive:false});
+  window.addEventListener('touchend',()=>{touch=null;},{passive:true});
+  window.addEventListener('touchcancel',()=>{touch=null;},{passive:true});
+  window.addEventListener('keydown',event=>{
+    if(event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+       event.target.closest?.('dialog,input,textarea,select,[contenteditable="true"]'))return;
+    if(event.key===' ' && event.target.closest?.('a,button'))return;
+    const down=event.key==='PageDown' || event.key==='ArrowDown' || (event.key===' '&&!event.shiftKey);
+    const up=event.key==='PageUp' || event.key==='ArrowUp' || (event.key===' '&&event.shiftKey);
+    if(down||up){event.preventDefault();if(!event.repeat)stepPage(down?1:-1);}
+  });
+  // Native scrollbar, keyboard and restored scroll positions also settle on a fully visible page.
+  window.addEventListener('scroll',()=>{
+    if(turnFrame)return;
+    schedule();clearTimeout(settleTimer);
+    settleTimer=setTimeout(()=>{
+      const index=nearestStop();
+      if(Math.abs(stops[index]-scrollY)>2)goToStop(index);
+    },190);
+  },{passive:true});
   window.addEventListener('hashchange',()=>jumpToHash());
   for(const link of document.querySelectorAll('a[href^="#"]')) {
     const key=link.hash.slice(1);
@@ -143,7 +245,9 @@
   }
   measureEnding();
   const endingResize=new ResizeObserver(measureEnding);
-  endingResize.observe(workspace);endingResize.observe(endingStage);
+  for(const el of [journey,stage,backdrop,...industry.textAreas])endingResize.observe(el);
+  window.addEventListener('resize',measureEnding);
+  document.fonts.ready.then(measureEnding);
   update();
   if(location.hash) requestAnimationFrame(()=>jumpToHash(true));
 

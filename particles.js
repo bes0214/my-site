@@ -2,7 +2,7 @@
 (() => {
   const canvas = document.getElementById('particles');
   const closingButton=document.querySelector('#closing [data-open-brief]');
-  const gl = canvas.getContext('webgl', {alpha:true, antialias:true, depth:true, premultipliedAlpha:true});
+  const gl = canvas.getContext('webgl', {alpha:true, antialias:false, depth:true, premultipliedAlpha:true});
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const compact = matchMedia('(max-width: 740px)');
   let seed = 18317;
@@ -74,7 +74,8 @@
   const shapePoints = {};
   let shapeFrom='fan',shapeTo='fan',shapeMix=0,flowWeight=0,sky=1;
   let smokeWeight=0,filamentWeight=0;
-  let closing=0,buttonX=.5,buttonY=.5;
+  let buttonDirty=true;
+  let closing=0,buttonX=.5,buttonY=.5,buttonHalfHeight=.025;
   const count = compact.matches ? 23800 : 52500;
   const field = new Float32Array(count * 15);
   function strip(u,v) {
@@ -150,7 +151,7 @@
   }
   let progress=0, pointerX=0,pointerY=0, px=0,py=0, clock=0, previous=0, request=0, paused=reduced.matches;
   const pause=document.getElementById('pause');
-  let paint, openingImage, openingPlane, uploadSamples;
+  let paint, openingImage, openingPlane, drawVolume, uploadSamples;
   const brandColors=new Uint8Array(count*3);
 
   // Use the artwork's mid-blue before its full per-bead samples arrive.
@@ -165,7 +166,19 @@
     const v=Math.max(0,Math.min(1,(state-.05)/.31));
     return 1-v*v*(3-2*v);
   }
+  // ResizeObserver supplies CSS dimensions without forcing layout in the render loop.
+  let viewWidth=canvas.clientWidth,viewHeight=canvas.clientHeight;
+  new ResizeObserver(([entry])=>{
+    buttonDirty=true;viewWidth=entry.contentRect.width;viewHeight=entry.contentRect.height;invalidate();
+  }).observe(canvas);
+  let renderScale=1,frameWindow=0,frameSamples=0,lastQualityDrop=0;
   if(gl) {
+    // The opening plate is stationary. Composite it once underneath the moving beads.
+    const plateCanvas=document.createElement('canvas');
+    plateCanvas.setAttribute('aria-hidden','true');
+    plateCanvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none';
+    plateCanvas.hidden=true;canvas.before(plateCanvas);
+    const plateContext=plateCanvas.getContext('2d',{alpha:false});
     const vs=`
       precision highp float;
       attribute vec3 aFirst,aSecond,aThird,aScatter,aSeed,aBrandColor;
@@ -173,7 +186,8 @@
       uniform vec2 uPointer;
       attribute vec4 aShapeFrom,aShapeTo;
       uniform float uShapeMix,uFlow,uClosing;
-      uniform vec2 uButton,uMaterial;
+      uniform vec3 uButton;
+      uniform vec2 uMaterial;
       uniform vec4 uClear[4];
       uniform float uProtect;
       varying vec3 color;
@@ -183,49 +197,59 @@
       }
       void main(){
         float state=clamp(uProgress,0.,3.);
-        float f=state>=3.?1.:fract(state);
-        float blend=smoothstep(.12,.90,f);
-        float burst=sin(blend*3.14159265)*(1.-uReduced);
-        vec3 optic=aFirst;
-        float spin=.12*sin(uTime*.21);
-        optic.xy=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*optic.xy;
-        vec3 a=state<1.?optic:(state<2.?aSecond:aThird);
-        vec3 b=state>=1. && state<2.?aThird:aSecond;
-        vec3 p=mix(a,b,blend);
-        p+=aScatter*burst*(.61+.27*aSeed.y);
-        float t=uTime*.24;
-        float rot=.14*sin(t)+uPointer.x*.13;
-        float tilt=.065*cos(t*.81)+uPointer.y*.08;
-        p.xz=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*p.xz;
-        p.yz=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt))*p.yz;
-        float perspective=3.9/(3.9-p.z);
-        float size=mix(.73,min(.70,uAspect*.82),uCompact);
-        float center=mix(.00,.41,smoothstep(.20,.95,state));
-        center=mix(center,.44,smoothstep(1.20,1.95,state));
-        vec2 base=mix(vec2(center,.015),vec2(.03,-.26),uCompact);
-        float gallery=smoothstep(.42,.93,state)*(1.-smoothstep(1.15,1.66,state))+smoothstep(2.15,2.90,state);
-        vec2 screen=base+vec2(p.x/uAspect,p.y)*perspective*size*(1.+.76*gallery);
-        float opening=1.-smoothstep(.10,.74,state);
-        vec2 beadScreen=vec2(aFirst.x,aFirst.y*uAspect)*min(1.,1.90/uAspect)+vec2(0.,.04);
-        float openingTime=uTime*${openingFlowRate};
-        beadScreen+=vec2(.004*sin(aFirst.y*9.+openingTime*.52),.004*cos(aFirst.x*8.-openingTime*.48))+uPointer*.002;
-        screen=mix(screen,beadScreen,opening)+opening*burst*aScatter.xy*.62;
-        // Part of the same filmstrip cloud bends around the screening wall as it settles.
-        float angle=aSeed.y*6.2831853+.035*sin(t);
-        float thickness=1.+.16*aScatter.x;
-        vec2 orbit=thickness*vec2(cos(angle),sin(angle));
-        vec2 surround=mix(vec2(.40+.64*orbit.x+.13*orbit.y,-.04+.94*orbit.y),
-                          vec2(.02+.94*orbit.x,-.32+.43*orbit.y),uCompact);
-        screen=mix(screen,surround,gallery*smoothstep(.69,.84,aSeed.z));
-        float depth=-p.z*.22;
-        gl_PointSize=uDensity*clamp((1.50+3.25*pow(aSeed.z,2.4))*perspective*(1.-burst*.31),.65,5.);
-        color=aBrandColor;
         // On white, thin the cloud by a stable per-bead rank so the blues stay saturated.
         float density=mix(1.,${finalDensity},smoothstep(2.,3.,state));
         float rank=clamp(aScatter.y/3.6+.5,0.,1.);
-        float coverage=1.-smoothstep(density,density+.035,rank);
-        opacity=(1.-burst*.42)*smoothstep(.06,.39,state)*coverage;
-        gl_PointSize*=mix(.7,1.,smoothstep(.04,.38,state))*(1.-.32*gallery);
+        color=aBrandColor;
+        // Cull transparent beads before transforming or rasterizing them.
+        float maxRank=max(uFlow<1.?density+.035:0.,uFlow>0.?.565:0.);
+        if(rank>maxRank || (uClosing>=1. && aSeed.z<.78)){
+          gl_Position=vec4(2.,2.,0.,1.);gl_PointSize=1.;opacity=0.;return;
+        }
+        vec2 screen=vec2(0.);
+        float depth=0.;
+        opacity=0.;gl_PointSize=1.;
+        if(uFlow<1.){
+          float f=state>=3.?1.:fract(state);
+          float blend=smoothstep(.12,.90,f);
+          float burst=sin(blend*3.14159265)*(1.-uReduced);
+          vec3 optic=aFirst;
+          float spin=.12*sin(uTime*.21);
+          optic.xy=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*optic.xy;
+          vec3 a=state<1.?optic:(state<2.?aSecond:aThird);
+          vec3 b=state>=1. && state<2.?aThird:aSecond;
+          vec3 p=mix(a,b,blend);
+          p+=aScatter*burst*(.61+.27*aSeed.y);
+          float t=uTime*.24;
+          float rot=.14*sin(t)+uPointer.x*.13;
+          float tilt=.065*cos(t*.81)+uPointer.y*.08;
+          p.xz=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*p.xz;
+          p.yz=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt))*p.yz;
+          float perspective=3.9/(3.9-p.z);
+          float size=mix(.73,min(.70,uAspect*.82),uCompact);
+          float center=mix(.00,.41,smoothstep(.20,.95,state));
+          center=mix(center,.44,smoothstep(1.20,1.95,state));
+          vec2 base=mix(vec2(center,.015),vec2(.03,-.26),uCompact);
+          float gallery=smoothstep(.42,.93,state)*(1.-smoothstep(1.15,1.66,state))+smoothstep(2.15,2.90,state);
+          screen=base+vec2(p.x/uAspect,p.y)*perspective*size*(1.+.76*gallery);
+          float opening=1.-smoothstep(.10,.74,state);
+          vec2 beadScreen=vec2(aFirst.x,aFirst.y*uAspect)*min(1.,1.90/uAspect)+vec2(0.,.04);
+          float openingTime=uTime*${openingFlowRate};
+          beadScreen+=vec2(.004*sin(aFirst.y*9.+openingTime*.52),.004*cos(aFirst.x*8.-openingTime*.48))+uPointer*.002;
+          screen=mix(screen,beadScreen,opening)+opening*burst*aScatter.xy*.62;
+          // Part of the same filmstrip cloud bends around the screening wall as it settles.
+          float angle=aSeed.y*6.2831853+.035*sin(t);
+          float thickness=1.+.16*aScatter.x;
+          vec2 orbit=thickness*vec2(cos(angle),sin(angle));
+          vec2 surround=mix(vec2(.40+.64*orbit.x+.13*orbit.y,-.04+.94*orbit.y),
+                            vec2(.02+.94*orbit.x,-.32+.43*orbit.y),uCompact);
+          screen=mix(screen,surround,gallery*smoothstep(.69,.84,aSeed.z));
+          depth=-p.z*.22;
+          gl_PointSize=uDensity*clamp((1.50+3.25*pow(aSeed.z,2.4))*perspective*(1.-burst*.31),.65,5.);
+          float coverage=1.-smoothstep(density,density+.035,rank);
+          opacity=(1.-burst*.42)*smoothstep(.06,.39,state)*coverage;
+          gl_PointSize*=mix(.7,1.,smoothstep(.04,.38,state))*(1.-.32*gallery);
+        }
         if(uFlow>0.){
           vec3 form=mix(aShapeFrom.xyz,aShapeTo.xyz,uShapeMix);
           float phase=fract(uTime*(.19+.08*aSeed.y)+13.73*aSeed.z+29.41*aSeed.y);
@@ -247,12 +271,14 @@
           shellCoverage*=1.-.40*uMaterial.x;
           gl_PointSize=mix(gl_PointSize,uDensity*beadSize,uFlow);
           opacity=mix(opacity,shellCoverage*flowAlpha*clamp(.9+.1*form.z,.72,1.),uFlow);
-          float visibility=1.;
-          for(int i=0;i<4;i++){
-            vec2 d=max(max(uClear[i].xy-pos,pos-uClear[i].zw),vec2(0.));
-            visibility=min(visibility,smoothstep(0.,.052,length(d*vec2(uAspect,1.))));
+          if(uProtect>0.){
+            float visibility=1.;
+            for(int i=0;i<4;i++){
+              vec2 d=max(max(uClear[i].xy-pos,pos-uClear[i].zw),vec2(0.));
+              visibility=min(visibility,smoothstep(0.,.052,length(d*vec2(uAspect,1.))));
+            }
+            opacity*=mix(1.,.13+.87*visibility,uProtect*uFlow);
           }
-          opacity*=mix(1.,.13+.87*visibility,uProtect*uFlow);
           color*=1.+.075*uFlow*form.z;
         }
         if(uClosing>0.) {
@@ -263,16 +289,19 @@
           float side=clamp((.5-uButton.x)*5.,-1.,1.);
           vec2 offset=vec2(side*.29*tail,-.16*tail-.065*sin(tail*3.14159));
           offset+=vec2(aScatter.x*.009,aScatter.z*.014)*tail;
-          vec2 dest=uButton+offset*reach;
+          vec2 dest=uButton.xy+offset*reach;
           // A tilted aperture gathers the field before it folds down to the invitation.
           float gather=smoothstep(0.,.48,uClosing)*(1.-uReduced);
           float fold=smoothstep(.38,1.,uClosing);
           float angle=aSeed.y*6.2831853+.08*sin(uTime*.12);
           vec2 oval=vec2(cos(angle),sin(angle))*(1.+.065*aScatter.z);
-          vec2 aperture=mix(vec2(.52,.48),uButton,.24);
+          vec2 aperture=mix(vec2(.52,.48),uButton.xy,.24);
           aperture+=vec2(.42*oval.x,.285*oval.y-.105*oval.x);
           screen=mix(screen,vec2(2.*aperture.x-1.,1.-2.*aperture.y),gather);
           screen=mix(screen,vec2(dest.x*2.-1.,1.-dest.y*2.),fold);
+          // As the invitation appears, absorb the stream inside the actual pill.
+          float arrival=(.5-.5*screen.y-uButton.y)/uButton.z;
+          opacity*=1.-smoothstep(.40,.64,uClosing)*smoothstep(-.45,.35,arrival);
           opacity*=1.-uClosing*(1.-smoothstep(0.,.14,travel));
         }
         gl_Position=vec4(screen,clamp(depth,-.99,.99),1.);
@@ -312,40 +341,81 @@
         gl.bindBuffer(gl.ARRAY_BUFFER,shapeBuffers[key]);gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,4,gl.FLOAT,false,0,0);
       });
     }
-    uploadSamples=(pixels)=>{
+    uploadSamples=(pixels,title,light,pearls,grain)=>{
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,field,gl.STATIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.bufferData(gl.ARRAY_BUFFER,brandColors,gl.STATIC_DRAW);
       openingPlane=window.createOpeningPlane(gl,shader,openingImage,pixels);
+      drawVolume=window.createOpeningVolume(gl,null,shader,title,light,pearls,grain);
     };
     gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.bufferData(gl.ARRAY_BUFFER,brandColors,gl.STATIC_DRAW);
     const uniform=Object.fromEntries(['Progress','Time','Aspect','Density','Compact','Reduced','Pointer','Flow','ShapeMix','Clear[0]','Protect','Closing','Button','Material'].map(k=>[k,gl.getUniformLocation(program,'u'+k)]));
     gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
+    // Keep original draw order while omitting beads that the shader always culls.
+    function visibleIndices(include){
+      const indices=new Uint16Array(count);
+      let used=0;
+      for(let i=0;i<count;i++)if(include(field[i*15+10]/3.6+.5,field[i*15+14]))indices[used++]=i;
+      const buffer=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices.subarray(0,used),gl.STATIC_DRAW);
+      return {buffer,used};
+    }
+    const flowing=visibleIndices(rank=>rank<=.566);
+    const finalPage=visibleIndices(rank=>rank<=finalDensity+.036);
+    const atButton=visibleIndices((rank,shine)=>rank<=finalDensity+.036 && shine>=.779);
+    let boundFrom,boundTo,plateViewWidth=0,plateViewHeight=0,plateDpr=0;
     paint=()=>{
-      const density=Math.min(devicePixelRatio,1.75);
-      const w=Math.round(canvas.clientWidth*density),h=Math.round(canvas.clientHeight*density);
+      if(!viewWidth||!viewHeight)return;
+      const atOpening=progress<=.05 && sky===1 && flowWeight===0;
+      const density=Math.min(devicePixelRatio,atOpening?2:1.5,
+        Math.sqrt((atOpening?4800000:1450000)/(viewWidth*viewHeight)))*renderScale;
+      const w=Math.round(viewWidth*density),h=Math.round(viewHeight*density);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       const state=progress;
-      if(openingPlane)openingPlane(w/h,clock*openingFlowRate,sky,px,py,plateOpacity(state));
-      bindCloud();
+      const cachedPlate=!!(atOpening && openingPlane && plateContext);
+      if(plateCanvas.hidden===cachedPlate)plateCanvas.hidden=!cachedPlate;
+      if(cachedPlate){
+        // Resize and populate the backing only when its pixel dimensions change.
+        if(viewWidth!==plateViewWidth || viewHeight!==plateViewHeight || devicePixelRatio!==plateDpr){
+          openingPlane(w/h,1,1);
+          plateCanvas.width=w;plateCanvas.height=h;
+          plateContext.drawImage(canvas,0,0);
+          plateViewWidth=viewWidth;plateViewHeight=viewHeight;plateDpr=devicePixelRatio;
+          gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        }
+        drawVolume(w,h,clock,1,px,py);boundFrom=null;
+      }else if(openingPlane && sky>0){
+        const plate=plateOpacity(state);
+        openingPlane(w/h,sky,plate);
+        if(plate>0)drawVolume(w,h,clock,sky*plate,px,py);
+        boundFrom=null;
+      }
+      if(state<=.06 && flowWeight===0)return;
+      if(boundFrom!==shapeFrom || boundTo!==shapeTo){
+        bindCloud();boundFrom=shapeFrom;boundTo=shapeTo;
+      }
       gl.uniform1f(uniform.Progress,state);gl.uniform1f(uniform.Time,clock);gl.uniform1f(uniform.Aspect,w/h);
       gl.uniform1f(uniform.Density,density);gl.uniform1f(uniform.Compact,+compact.matches);gl.uniform1f(uniform.Reduced,+(paused||reduced.matches));
       gl.uniform4fv(uniform['Clear[0]'],clearAreas);gl.uniform1f(uniform.Protect,protection);
       gl.uniform2f(uniform.Material,smokeWeight,filamentWeight);
       gl.uniform1f(uniform.Flow,flowWeight);gl.uniform1f(uniform.ShapeMix,shapeMix);
-      gl.uniform1f(uniform.Closing,closing);gl.uniform2f(uniform.Button,buttonX,buttonY);
-      gl.uniform2f(uniform.Pointer,px,py);gl.drawArrays(gl.POINTS,0,count);
+      gl.uniform1f(uniform.Closing,closing);gl.uniform3f(uniform.Button,buttonX,buttonY,buttonHalfHeight);
+      gl.uniform2f(uniform.Pointer,px,py);
+      const subset=flowWeight===1?flowing:state>=3 && flowWeight===0?(closing>=1?atButton:finalPage):null;
+      if(subset){
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,subset.buffer);
+        gl.drawElements(gl.POINTS,subset.used,gl.UNSIGNED_SHORT,0);
+      }else gl.drawArrays(gl.POINTS,0,count);
     };
   } else {
     const ctx=canvas.getContext('2d');
-    // Composite only the blue parts of the artwork. Its letter guard keeps the type sharp.
-    const beadLayer=document.createElement('canvas');
     const clearSky=document.createElement('canvas');
     const sprites=document.createElement('canvas');
     const spriteSize=12;
     sprites.width=spriteSize*32;sprites.height=spriteSize;
     clearSky.width=2;clearSky.height=96;
-    uploadSamples=pixels=>{
+    uploadSamples=(_pixels,title,light,pearls,grain)=>{
+      drawVolume=window.createOpeningVolume(null,ctx,null,title,light,pearls,grain);
       const skyBrush=clearSky.getContext('2d');
       for(const [column,pos] of [[0,.008],[1,.992]]){
         skyBrush.drawImage(openingImage,Math.floor(pos*openingImage.width),0,1,openingImage.height,column,0,1,clearSky.height);
@@ -364,17 +434,9 @@
         shade.addColorStop(0,tint(1,65));shade.addColorStop(.42,tint(1,0));shade.addColorStop(1,tint(.70,0));
         brush.fillStyle=shade;brush.beginPath();brush.arc(x,y,y,0,tau);brush.fill();
       }
-      beadLayer.width=openingImage.width;beadLayer.height=openingImage.height;
-      const image=new ImageData(new Uint8ClampedArray(pixels),beadLayer.width,beadLayer.height);
-      for(let i=0;i<image.data.length;i+=4){
-        const blue=(pixels[i+2]-pixels[i])/255;
-        const weight=Math.max(0,Math.min(1,(blue-.17)/.17));
-        image.data[i+3]=pixels[i+3]*weight*weight*(3-2*weight);
-      }
-      beadLayer.getContext('2d').putImageData(image,0,0);
     };
     paint=()=>{
-      const w=canvas.clientWidth,h=canvas.clientHeight;
+      const w=Math.round(viewWidth),h=Math.round(viewHeight);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       ctx.clearRect(0,0,w,h);
       const state=progress;
@@ -393,12 +455,10 @@
       if(openingImage && plate>0){
         const iw=w*fraction, ih=iw*openingImage.height/openingImage.width;
         const left=(w-iw)/2,top=h*.48-ih/2;
-        const time=clock*openingFlowRate;
         ctx.globalAlpha=plate;
         ctx.drawImage(openingImage,left,top,iw,ih);
-        ctx.drawImage(beadLayer,left+iw*(.0037*Math.sin(time*.52)+.002*px),
-          top+ih*(.0058*Math.sin(time*.48)+.003*py),iw,ih);
         ctx.globalAlpha=1;
+        if(sky*plateOpacity(state)>0)drawVolume(w,h,clock,sky*plateOpacity(state),px,py);
       }
       if(plate===1 || !openingImage)return;
       const ci=Math.min(1,Math.floor(position)), f=position-ci, t=f*f*(3-2*f);
@@ -411,14 +471,20 @@
       const shortSide=Math.min(w,h),breath=Math.sin(clock*.13),roll=Math.cos(clock*.11);
       const pointerStrength=Math.hypot(px,py);
       const gather=paused?0:smoothRange(0,.48,closing),fold=smoothRange(.38,1,closing);
+      const absorption=smoothRange(.40,.64,closing);
       const apertureTurn=.08*Math.sin(clock*.12);
       const apertureX=.52+(buttonX-.52)*.24,apertureY=.48+(buttonY-.48)*.24;
-      for(let i=0;i<count;i+=3){
+      // Keep the software renderer responsive on machines without GPU support.
+      const stride=Math.max(3,Math.ceil(count/6000));
+      const softSize=Math.min(1.45,Math.sqrt(stride/3));
+      const sway=Math.sin(clock*.24)*.14;
+      const opening=1-Math.min(1,position/.65),compactView=compact.matches;
+      const tubeOpacity=.93*(1-.40*smokeWeight);
+      for(let i=0;i<count;i+=stride){
         const s=i*15,a=s+ci*3,b=a+3;
         const rank=field[s+10]/3.6+.5;
         const baseAlpha=rank<density?1-plate:0;
         const phase=flowWeight>0?(clock*(.19+.08*field[s+13])+13.73*field[s+14]+29.41*field[s+13])%1:0;
-        const tubeOpacity=.93*(1-.40*smokeWeight);
         const tubeAlpha=rank<.55 && flowWeight>0?tubeOpacity*smoothRange(0,.12,phase)*(1-smoothRange(.84,1,phase)):0;
         let alpha=baseAlpha*(1-flowWeight)+tubeAlpha*flowWeight;
         if(alpha<=0)continue;
@@ -427,10 +493,9 @@
         const z=field[a+2]*(1-t)+field[b+2]*t;
         const perspective=3.9/(3.9-z);
 
-        const opening=1-Math.min(1,position/.65);
         const bx=w*(.5+field[s]*fraction/2),by=h*.48-field[s+1]*w*fraction/2;
-        const sx=center*w+(x+Math.sin(clock*.24)*z*.14)*scale*perspective;
-        const sy=h*(compact.matches?.63:.49)-y*scale*perspective;
+        const sx=center*w+(x+sway*z)*scale*perspective;
+        const sy=h*(compactView?.63:.49)-y*scale*perspective;
         let drawX=sx*(1-opening)+bx*opening,drawY=sy*(1-opening)+by*opening,size=1.7;
         if(flowWeight>0){
           const j=i*4, depth=from[j+2]+(to[j+2]-from[j+2])*shapeMix;
@@ -466,8 +531,12 @@
           drawX+=(w*(apertureX+.42*rx)-drawX)*gather;
           drawY+=(h*(apertureY+.285*ry-.105*rx)-drawY)*gather;
           drawX+=(destX-drawX)*fold;drawY+=(destY-drawY)*fold;
+          const arrival=(drawY/h-buttonY)/buttonHalfHeight;
+          alpha*=1-absorption*smoothRange(-.45,.35,arrival);
           const fadeIn=Math.min(1,travel/.14);alpha*=1-closing*(1-fadeIn*fadeIn*(3-2*fadeIn));
         }
+        if(drawX < -8 || drawX > w+8 || drawY < -8 || drawY > h+8)continue;
+        size*=softSize;
         ctx.globalAlpha=alpha;
         const bin=brandColors[i*3+1]>>3;
         ctx.drawImage(sprites,bin*spriteSize,0,spriteSize,spriteSize,drawX-size/2,drawY-size/2,size,size);
@@ -475,7 +544,7 @@
       ctx.globalAlpha=1;
     };
   }
-  window.loadOpeningArtwork((img,beads,pixels)=>{
+  window.loadOpeningArtwork((img,beads,pixels,title,light,pearls,grain)=>{
     if(!beads.length)return;
     openingImage=img;
     for(let i=0;i<count;i++){
@@ -483,21 +552,33 @@
       const k=i*15;field[k]=2*(x/img.width-.5);field[k+1]=2*(img.height*.5-y)/img.width;field[k+2]=(random()-.5)*.15;
       brandColors.set([r,g,b],i*3);
     }
-    if(uploadSamples)uploadSamples(pixels);
+    if(uploadSamples)uploadSamples(pixels,title,light,pearls,grain);
     document.querySelector('.stage').classList.add('art-ready');invalidate();
   });
   function draw(now){
     request=0;
     if(document.hidden)return;
+    // Change quality only after sustained frame pressure, never for an isolated long frame.
+    if(gl && !paused && previous){
+      frameWindow+=Math.min(now-previous,100);frameSamples++;
+      if(frameSamples>=45){
+        const mean=frameWindow/frameSamples;
+        if(mean>24){renderScale=Math.max(.80,renderScale-.10);lastQualityDrop=now;}
+        else if(mean<17.5 && now-lastQualityDrop>6000 && renderScale<1)renderScale=Math.min(1,renderScale+.05);
+        frameSamples=0;frameWindow=0;
+      }
+    }
     const elapsed=!paused&&previous?Math.min((now-previous)/1000,.06):0;
     clock+=elapsed;
     previous=now;
     const follow=1-Math.exp(-elapsed*5.5);
     px+=(pointerX-px)*follow;py+=(pointerY-py)*follow;
-    if(closing>0){
+    if(closing>0 && buttonDirty){
+      buttonDirty=false;
       const view=canvas.getBoundingClientRect(),button=closingButton.getBoundingClientRect();
       buttonX=(button.left+button.width/2-view.left)/view.width;
       buttonY=(button.top+button.height/2-view.top)/view.height;
+      buttonHalfHeight=Math.max(1,button.height/2)/view.height;
     }
     paint();
     if(!paused)invalidate();
@@ -509,18 +590,23 @@
   }
   pause.addEventListener('click',()=>{paused=!paused;previous=0;pauseState();});
   reduced.addEventListener('change',()=>{paused=reduced.matches;previous=0;pauseState();});
-  document.addEventListener('pointermove',e=>{if(!paused&&e.pointerType!=='touch'){pointerX=e.clientX/innerWidth*2-1;pointerY=e.clientY/innerHeight*2-1;}});
+  document.addEventListener('pointermove',e=>{
+    if(paused || e.pointerType==='touch')return;
+    pointerX=e.clientX/innerWidth*2-1;pointerY=e.clientY/innerHeight*2-1;
+  });
   function releasePointer(){pointerX=0;pointerY=0;}
   document.documentElement.addEventListener('pointerleave',releasePointer);
   window.addEventListener('blur',releasePointer);
-  document.addEventListener('visibilitychange',()=>{previous=0;invalidate();});
-  closingButton.addEventListener('transitionend',invalidate);
+  document.addEventListener('visibilitychange',()=>{previous=0;if(document.hidden)releasePointer();invalidate();});
+  const refreshButton=()=>{buttonDirty=true;invalidate();};
+  new ResizeObserver(refreshButton).observe(closingButton);
+  closingButton.addEventListener('transitionend',refreshButton);
   window.particleScene={set(value,from,to,mix,weight,skyOpacity,closingProgress,rects,maskWeight){
     progress=value;flowWeight=weight;sky=skyOpacity;
     shapeFrom=from||to||'fan';shapeTo=to||from||'fan';shapeMix=mix;
     smokeWeight=(1-mix)*Number(shapeFrom==='light')+mix*Number(shapeTo==='light');
     filamentWeight=(1-mix)*Number(shapeFrom==='cut')+mix*Number(shapeTo==='cut');
-    closing=closingProgress;clearAreas=rects;protection=maskWeight;
+    buttonDirty=true;closing=closingProgress;clearAreas=rects;protection=maskWeight;
     invalidate();
   }};
   window.addEventListener('resize',invalidate);

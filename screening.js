@@ -48,7 +48,7 @@
     return active&&!stopped&&!document.hidden&&!document.querySelector('dialog[open]');
   }
   function updateVideo(card){
-    if(!card.button.hidden&&canPlay()){
+    if(card.index===selected && !card.button.hidden && canPlay()){
       if(!card.video.hasAttribute('src'))card.video.src=asset(card.index,'-preview.mp4');
       if(card.video.paused)card.video.play().catch(()=>{});
     }else if(!card.video.paused)card.video.pause();
@@ -71,7 +71,9 @@
     const position=scroll.scrollTop/pitch, nearest=Math.round(position);
     const current=wrap(nearest);
     if(selected!==current){
-      selected=current;counter.textContent=String(current+1).padStart(2,'0')+' / 06';
+      const previous=cards[selected];
+      selected=current;updateVideo(previous);
+      counter.textContent=String(current+1).padStart(2,'0')+' / 06';
     }
     for(const card of cards){
       const {button,index}=card;
@@ -105,6 +107,7 @@
         const covered=role==='featured'||role==='edge';
         button.tabIndex=covered?-1:0;
         button.setAttribute('aria-hidden',String(covered));
+        if(role==='featured')updateVideo(card);
         if(role==='featured')playFeatured.setAttribute('aria-label','播放样片：'+card.name);
         button.setAttribute('aria-label',(role==='featured'?'播放样片：':'切换到样片：')+card.name);
       }
@@ -182,8 +185,8 @@
     destination=null;settleDelay=delay;
   }
   scroll.addEventListener('wheel',event=>{
-    if(event.ctrlKey||!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
-    takeControl(320);scheduleSnap();
+    if(!stage.classList.contains('reel-ready')||event.ctrlKey||event.metaKey||event.shiftKey||!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
+    takeControl(165);scheduleSnap();
   },{passive:true});
   scroll.addEventListener('touchstart',()=>{holding=true;takeControl(125);},{passive:true});
   function endTouch(event){
