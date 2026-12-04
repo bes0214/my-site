@@ -1,6 +1,106 @@
+// Both the opening loop and the later sculptures use the same studio lighting and pearl finish.
+const studioPearls=(()=>{
+  const palette=[[170,170,194],[119,134,158],[43,74,115]];
+  const paletteGL=palette.map(rgb=>'vec3('+rgb.map(n=>(n/255).toFixed(5)).join(',')+')');
+  function smooth(lo,hi,value){
+    const t=Math.max(0,Math.min(1,(value-lo)/(hi-lo)));
+    return t*t*(3-2*t);
+  }
+  function pigmentPosition(x,y,depth){
+    return smooth(-.6,.65,(x-.51)*3+(y-.48)*1.12+.16*Math.sin(x*15+y*7)+.15*depth);
+  }
+  function pigmentAt(t) {
+    const half=t<.5?0:1,f=smooth(half*.5,(half+1)*.5,t);
+    return palette[half].map((channel,k)=>channel+(palette[half+1][k]-channel)*f);
+  }
+  const shader=`
+      vec3 studioPearl(vec2 xy,float r,vec3 glass,vec4 material,vec2 artCenter) {
+        float z=sqrt(1.-r);
+        float diffuse=clamp(dot(vec3(xy,z),vec3(-.39,-.61,.69)),0.,1.);
+        // The sampled studio light supplies the broad bends of blue and cyan.
+        // Keep broad reflection on the lit rim and narrow glints on individual beads.
+        float key=smoothstep(.34,.83,glass.g);
+        float body=.57+.14*material.w+.24*key+.16*material.y+.13*diffuse+.10*(material.x-.5);
+        vec3 blue=glass*body-vec3(.025,.022,.015)*(1.-key);
+        float cobalt=smoothstep(.17,.36,glass.b-glass.g);
+        blue+=vec3(0.,.015,.080)*cobalt*(1.-key);
+        float pearl=smoothstep(.78,.995,material.y)*(.10+.35*cobalt+.12*key);
+        blue=mix(blue,vec3(.61,.83,1.),pearl);
+        float glint=pow(diffuse,11.)*(.27+.36*cobalt+.58*key)*(.52+.48*material.x);
+        float rim=pow(1.-z,2.)*(.10+.20*key);
+        blue=mix(blue,vec3(.94,.98,1.),clamp(1.35*glint+rim,0.,1.));
+        // The pigment follows the bend while the sampled glass supplies the moving reflection.
+        float t=smoothstep(-.6,.65,(artCenter.x-.51)*3.+(artCenter.y-.48)*1.12+
+                             .16*sin(artCenter.x*15.+artCenter.y*7.)+.15*material.w);
+        vec3 pigment=mix(mix(${paletteGL[0]},${paletteGL[1]},smoothstep(0.,.5,t)),
+                         ${paletteGL[2]},smoothstep(.5,1.,t));
+        float value=dot(blue,vec3(.23,.58,.19));
+        vec3 flow=pigment*(.55+1.30*value);
+        flow=mix(flow,mix(pigment,vec3(1.),.90),.83*smoothstep(.54,.94,value));
+        return flow;
+      }`;
+  const atlases=new Map();
+  function atlasFor(compact){
+    if(atlases.has(compact))return atlases.get(compact);
+    // Bake sphere shading into an atlas indexed by pigment, illumination and bead finish.
+    const cell=compact?10:16,tones=compact?24:36,hues=compact?16:24,variants=compact?6:8;
+    const atlas=document.createElement('canvas');
+    atlas.width=tones*cell;atlas.height=hues*variants*cell;
+    const brush=atlas.getContext('2d'),swatches=brush.createImageData(atlas.width,atlas.height);
+    for(let hue=0;hue<hues;hue++){
+      const pigment=pigmentAt(hue/(hues-1));
+      for(let tone=0;tone<tones;tone++){
+        const light=tone/(tones-1);
+        for(let variant=0;variant<variants;variant++){
+          const finish=variant/(variants-1);
+          const top=(hue*variants+variant)*cell;
+          for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){
+            const dx=2*(x+.5)/cell-1,dy=2*(y+.5)/cell-1,r=dx*dx+dy*dy;
+            if(r>=1)continue;
+            const diffuse=Math.max(0,-.39*dx-.61*dy+.69*Math.sqrt(1-r));
+            const value=light*(.63+.19*light+.16*finish+.15*diffuse)+diffuse**11*(.44+.55*light);
+            const glint=.83*smooth(.54,.94,value);
+            const offset=4*((top+y)*atlas.width+tone*cell+x);
+            for(let k=0;k<3;k++){
+              const base=pigment[k]*(.55+1.30*value);
+              swatches.data[offset+k]=base+(229.5+.10*pigment[k]-base)*glint;
+            }
+            swatches.data[offset+3]=255*smooth(0,.34,1-r);
+          }
+        }
+      }
+    }
+    brush.putImageData(swatches,0,0);
+    const result={atlas,cell,hues,tones,variants};
+    atlases.set(compact,result);
+    return result;
+  }
+  function lightShift(time){return .072*Math.sin(time*.34)+.023*Math.sin(time*.57);}
+  // Unwrap the existing photograph of the studio light along the loop, retaining
+  // both the long specular streaks and the dimmer light on either side.
+  const profiles=new WeakMap();
+  function lightProfile(light,track){
+    if(profiles.has(light))return profiles.get(light);
+    const sample=document.createElement('canvas');
+    sample.width=light.width;sample.height=light.height;
+    const ctx=sample.getContext('2d',{willReadFrequently:true});ctx.drawImage(light,0,0);
+    const source=ctx.getImageData(0,0,light.width,light.height).data;
+    const width=track.length/8,height=32,pixels=new Uint8Array(width*height*4);
+    for(let i=0;i<width;i++)for(let j=0;j<height;j++){
+      const at=i*8,across=(2*(j+.5)/height-1)*track[at+4];
+      const x=Math.max(0,Math.min(light.width-1,Math.floor((track[at]+track[at+2]*across)*light.width/1586)));
+      const y=Math.max(0,Math.min(light.height-1,Math.floor((track[at+1]+track[at+3]*across)*light.height/676)));
+      const src=4*(y*light.width+x),dst=4*(j*width+i);
+      pixels[dst]=source[src];pixels[dst+1]=source[src+1];pixels[dst+2]=source[src+2];pixels[dst+3]=255;
+    }
+    const result={width,height,pixels};profiles.set(light,result);return result;
+  }
+  return {shader,atlas:atlasFor,pigmentPosition,pigmentAt,lightShift,lightProfile};
+})();
+
 // The guide is in the original artwork's pixel coordinates. Each station gives the
 // centre of the tube, its radius and whether it passes in front of the wordmark.
-window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, grain) {
+window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, grain, compact, onLightProfile) {
   const W=1586,H=676,TAU=2*Math.PI,steps=512;
   const guide=[
     [248,331,15,0],[295,283,29,0],[360,244,32,0],[425,237,34,0],[504,251,34,0],
@@ -43,16 +143,20 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
     const twist=.72*Math.sin(TAU*i/steps+.7);
     table.set([q[0],q[1],(a[1]-b[1])/len,(b[0]-a[0])/len,q[2],q[3],q[4],twist],i*8);
   }
+  if(onLightProfile)onLightProfile(studioPearls.lightProfile(light,table));
   let seed=91273;
   function random(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
   const circulationRate=.80;
   const hasPearls=pearls?.naturalWidth>0 && grain?.naturalWidth>0;
-  const count=gl?(hasPearls?24000:46000):(hasPearls?4200:13500), seeds=new Float32Array(count*8);
+  const fullCount=gl?(hasPearls?24000:46000):(hasPearls?4200:13500);
+  const count=compact?Math.round(fullCount*.44):fullCount;
+  const seeds=new Float32Array(count*8);
   for(let i=0;i<count;i++){
     const k=i/count, shell=k<.38?0:k<.80?1:k<.988?2:3;
     const r=shell===0?.77*Math.sqrt(random()):shell===1?.38+.54*Math.sqrt(random()):shell===2?.76+.24*random():.98+.12*random()**2;
     let size=(shell===0?5.0:shell===1?3.6:shell===2?2.9:2.2)*( .68+.85*random()**1.5);
     if(shell===3)size*=.84;
+    if(compact)size*=1.24;
     // Broad, loosely grouped helices make the moving interior legible through gaps.
     const phase=random();
     const angle=(i%4)*TAU/4+TAU*phase*2+(random()-.5)*2.3;
@@ -60,10 +164,26 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
       size,random(),circulationRate*(.028+shell*.0031)*( .95+.10*random()),shell],i*8);
   }
 
+  // A shorter surface mesh follows the same centreline at phone scale. Bead motion
+  // and moving reflections still interpolate all 512 stations in both renderers.
+  function createSurface(photograph,matte){
+    if(!hasPearls)return null;
+    const stride=compact?4:1,surfaceSteps=steps/stride;
+    let surfaceTable=table;
+    if(compact){
+      surfaceTable=new Float32Array(surfaceSteps*8);
+      for(let i=0;i<surfaceSteps;i++){
+        const offset=i*stride*8;
+        surfaceTable.set(table.subarray(offset,offset+8),i*8);
+      }
+    }
+    return window.createPearlSurface(gl,shader,photograph,grain,matte,surfaceTable,surfaceSteps,circulationRate);
+  }
+
   // Slide the photographed reflection along the tube in station coordinates.
   // The centreline and local radius keep the sampled light on the same side of each bend.
   function lightOffset(time) {
-    return steps * (.072*Math.sin(time*.34) + .023*Math.sin(time*.57));
+    return steps * studioPearls.lightShift(time);
   }
 
   const scaleFor=(width,height)=>Math.min(width,1.9*height)/W;
@@ -154,6 +274,7 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
       uniform sampler2D letters;
       uniform float opacity;
       varying vec4 material;varying vec3 glass;varying vec2 artCenter,spriteUV;varying float front,coverage;
+      ${studioPearls.shader}
       void main(){
         vec2 xy=gl_PointCoord*2.-1.;
         float r=dot(xy,xy);
@@ -161,21 +282,7 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
         vec4 type=texture2D(letters,artCenter+(gl_PointCoord-.5)*spriteUV);
         float alpha=(1.-smoothstep(.55+.24*material.z,1.,r))*(1.-type.a*(1.-type.r*front))*coverage*opacity;
         if(alpha<.018)discard;
-        float z=sqrt(1.-r);
-        float diffuse=clamp(dot(vec3(xy,z),vec3(-.39,-.61,.69)),0.,1.);
-        // The sampled studio light supplies the broad bends of blue and cyan.
-        // Keep broad reflection on the lit rim and narrow glints on individual beads.
-        float key=smoothstep(.34,.83,glass.g);
-        float body=.57+.14*material.w+.24*key+.16*material.y+.13*diffuse+.10*(material.x-.5);
-        vec3 blue=glass*body-vec3(.025,.022,.015)*(1.-key);
-        float cobalt=smoothstep(.17,.36,glass.b-glass.g);
-        blue+=vec3(0.,.015,.080)*cobalt*(1.-key);
-        float pearl=smoothstep(.78,.995,material.y)*(.10+.35*cobalt+.12*key);
-        blue=mix(blue,vec3(.61,.83,1.),pearl);
-        float glint=pow(diffuse,11.)*(.27+.36*cobalt+.58*key)*(.52+.48*material.x);
-        float rim=pow(1.-z,2.)*(.10+.20*key);
-        blue=mix(blue,vec3(.94,.98,1.),clamp(1.35*glint+rim,0.,1.));
-        gl_FragColor=vec4(blue,alpha);
+        gl_FragColor=vec4(studioPearl(xy,r,glass,material,artCenter),alpha);
       }`);
     const program=gl.createProgram();gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -196,7 +303,7 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
     const typeMap=document.createElement('canvas');typeMap.width=title.width;typeMap.height=title.height;
     const ink=typeMap.getContext('2d');ink.drawImage(title,0,0);ink.globalCompositeOperation='source-atop';ink.drawImage(counter,counterX,counterY);
     const matte=texture(gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,typeMap);
-    const surface=hasPearls && window.createPearlSurface(gl,shader,pearls,grain,matte,table,steps,circulationRate);
+    const surface=createSurface(pearls,matte);
     const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,seeds,gl.STATIC_DRAW);
     const lane=gl.getAttribLocation(program,'lane'),bead=gl.getAttribLocation(program,'bead');
     const loc=Object.fromEntries(['path','illumination','letters','scale','viewport','time','opacity','rotation','lightShift'].map(k=>[k,gl.getUniformLocation(program,k)]));
@@ -224,50 +331,33 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
   const lighting=reader.getImageData(0,0,light.width,light.height).data;
   const layers=[document.createElement('canvas'),document.createElement('canvas')];
   const brushes=layers.map(c=>c.getContext('2d'));
-  // Cache bead sprites in the colours sampled from the same lighting map as WebGL.
-  // Separate the warmer cobalt and cooler cyan at equal brightness.
-  const cell=16,tones=40,hues=8,variants=8;
-  const bins=new Uint16Array(light.width*light.height);
-  const sums=new Uint32Array(tones*hues*4);
-  for(let i=0;i<bins.length;i++){
-    const at=4*i,r=lighting[at],g=lighting[at+1],b=lighting[at+2];
-    const tone=Math.min(tones-1,Math.floor(g*tones/256));
-    const hue=Math.min(hues-1,Math.max(0,Math.floor((b-g)*hues/144)));
-    const bin=tone*hues+hue;
-    bins[i]=bin;sums[bin*4]+=r;sums[bin*4+1]+=g;sums[bin*4+2]+=b;sums[bin*4+3]++;
-  }
-  const atlas=document.createElement('canvas');
-  atlas.width=tones*cell;atlas.height=hues*variants*cell;
-  const brush=atlas.getContext('2d'),swatches=brush.createImageData(atlas.width,atlas.height);
-  for(let bin=0;bin<tones*hues;bin++){
-    const at=bin*4,n=sums[at+3];if(!n)continue;
-    const rgb=[sums[at],sums[at+1],sums[at+2]].map(sum=>sum/(n*255));
-    const t=Math.max(0,Math.min(1,(rgb[1]-.34)/.49)),key=t*t*(3-2*t);
-    const c=Math.max(0,Math.min(1,(rgb[2]-rgb[1]-.17)/.19)),cobalt=c*c*(3-2*c);
-    const left=Math.floor(bin/hues)*cell;
-    for(let variant=0;variant<variants;variant++){
-      const v=variant/(variants-1),top=((bin%hues)*variants+variant)*cell;
-      const p=Math.max(0,Math.min(1,(v-.78)/.215));
-      const pearl=p*p*(3-2*p)*(.10+.35*cobalt+.12*key);
-      for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){
-        const dx=2*(x+.5)/cell-1,dy=2*(y+.5)/cell-1,r=dx*dx+dy*dy;
-        if(r>=1)continue;
-        const diffuse=Math.max(0,-.39*dx-.61*dy+.69*Math.sqrt(1-r));
-        const body=.67+.24*key+.16*v+.13*diffuse;
-        const gloss=1.02*(.27+.36*cobalt+.58*key)*diffuse**11;
-        const offset=4*((top+y)*atlas.width+left+x);
-        for(let c=0;c<3;c++){
-          const base=rgb[c]*body+([0,.015,.08][c]*cobalt-[.025,.022,.015][c])*(1-key);
-          const coat=base+([.61,.83,1][c]-base)*pearl;
-          swatches.data[offset+c]=255*(coat+([.94,.98,1][c]-coat)*gloss);
-        }
-        const edge=Math.min(1,(1-r)/.34);
-        swatches.data[offset+3]=255*edge*edge*(3-2*edge);
+  const {atlas,cell,hues,tones,variants}=studioPearls.atlas(compact);
+  const {pigmentPosition,pigmentAt}=studioPearls;
+  // Tint the diffuse underlayer once in the same arc coordinates as its moving grain.
+  function tintedPearls(){
+    const diffuse=document.createElement('canvas');diffuse.width=2048;diffuse.height=160;
+    const surfaceBrush=diffuse.getContext('2d');surfaceBrush.drawImage(pearls,0,0,diffuse.width,diffuse.height);
+    const map=surfaceBrush.getImageData(0,0,diffuse.width,diffuse.height);
+    const arc=[0];
+    for(let i=0;i<steps;i++){
+      const a=route[i],b=route[(i+1)%steps];
+      arc.push(arc[i]+Math.hypot(b[0]-a[0],b[1]-a[1]));
+    }
+    let station=0;
+    for(let x=0;x<diffuse.width;x++){
+      const distance=x/diffuse.width*arc[steps];
+      while(station<steps-1 && distance>=arc[station+1])station++;
+      const q=route[station],next=route[(station+1)%steps];
+      const f=(distance-arc[station])/(arc[station+1]-arc[station]);
+      const pigment=pigmentAt(pigmentPosition((q[0]+(next[0]-q[0])*f)/W,(q[1]+(next[1]-q[1])*f)/H,0));
+      for(let y=0;y<diffuse.height;y++){
+        const at=4*(y*diffuse.width+x),v=(.23*map.data[at]+.58*map.data[at+1]+.19*map.data[at+2])/255;
+        for(let k=0;k<3;k++)map.data[at+k]=pigment[k]*(.55+1.3*v);
       }
     }
+    surfaceBrush.putImageData(map,0,0);return diffuse;
   }
-  brush.putImageData(swatches,0,0);
-  const surface=hasPearls && window.createPearlSurface(null,null,pearls,grain,null,table,steps,circulationRate);
+  const surface=hasPearls && createSurface(tintedPearls(),null);
   return (w,h,time,opacity,x,y)=>{
     const iw=Math.min(w,h*1.9),ih=iw*H/W,scale=Math.min(1,iw/W),left=(w-iw)/2,top=h*.48-ih/2;
     for(const [i,layer] of layers.entries()){
@@ -295,7 +385,7 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
       const lightX=lightAt(0)+lightAt(2)*lightCross,lightY=lightAt(1)+lightAt(3)*lightCross;
       const col=Math.max(0,Math.min(light.width-1,Math.floor(lightX/W*light.width)));
       const row=Math.max(0,Math.min(light.height-1,Math.floor(lightY/H*light.height)));
-      const bin=bins[row*light.width+col];
+      const tone=Math.round(lighting[4*(row*light.width+col)+1]*(tones-1)/255);
       const swell=2.8*Math.sin(u*TAU/steps*2-time*.68)+1.3*Math.sin(u*TAU/steps*3-time*.52);
       bx+=nx*(swell+3.4*Math.cos(roll));by+=ny*(swell+3.4*Math.cos(roll));
       const z=(lerp(1)-pivotY)*.82+radius*depth,plane=1-z/camera;
@@ -308,7 +398,8 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
       const variant=Math.max(0,Math.min(variants-1,Math.round((seeds[a+5]+.42*(facing-.5))*(variants-1))));
       const size=seeds[a+4]*(.42+.58*Math.min(1,Math.max(0,(lerp(4)-12)/20)))*(1.52+.43*depth),brush=brushes[Number(lerp(5)+.12*depth>.5)];
       brush.globalAlpha=visible;
-      brush.drawImage(atlas,Math.floor(bin/hues)*cell,((bin%hues)*variants+variant)*cell,cell,cell,bx-size/2,by-size/2,size,size);
+      const hue=Math.round(pigmentPosition(bx/W,by/H,depth)*(hues-1));
+      brush.drawImage(atlas,tone*cell,(hue*variants+variant)*cell,cell,cell,bx-size/2,by-size/2,size,size);
     }
     brushes[0].globalAlpha=1;brushes[0].globalCompositeOperation='destination-out';brushes[0].drawImage(title,0,0,W,H);
     brushes[0].globalCompositeOperation='source-over';

@@ -2,7 +2,7 @@
   const films=[
     ['mpJKm',siteCopy('实验室', "Laboratory")],['PNMBC',siteCopy('赛道', "Racetrack")],['gQvc5',siteCopy('时装', "Fashion")],
     ['3143',siteCopy('太空', "Space")],['3099',siteCopy('城堡', "Castle")],['3022',siteCopy('骑士', "Knight")],
-    ['dec04-01',siteCopy('西部骑行', "Western Riders")],
+    ['western-riders-dec04',siteCopy('西部骑行', "Western Riders")],
     ['dec04-02',siteCopy('敞篷跑车', "Convertible")],
     ['UUdUo',siteCopy('冰球', "Ice Hockey")],
     ['fLM0Y',siteCopy('驭龙', "Dragon Flight")],
@@ -12,7 +12,6 @@
   const section=document.querySelector('.screening');
   const wall=section.querySelector('.reel-wall');
   const scroll=wall.querySelector('.reel-scroll'), deck=wall.querySelector('.reel-deck');
-  const counter=document.getElementById('reel-count');
   const playFeatured=scroll.querySelector('.play-featured');
   const player=document.getElementById('reel-dialog'), full=player.querySelector('video');
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
@@ -25,13 +24,16 @@
     const letters=[...line.textContent];line.replaceChildren();
     for(const char of letters){const glyph=document.createElement('i');glyph.textContent=char;line.append(glyph);}
   }
-  [...title.querySelectorAll('i')].forEach((glyph,i)=>glyph.style.setProperty('--letter',i));
+  const glyphs=[...title.querySelectorAll('i')];
+  const revealSpanMs=425;
+  glyphs.forEach((glyph,i)=>glyph.style.setProperty('--letter-delay',revealSpanMs*i/Math.max(1,glyphs.length-1)+'ms'));
 
   // Keep each film on the same video element as it travels through the three slots.
   const cards=films.map(([,name],index)=>{
     const button=wall.querySelector('template').content.firstElementChild.cloneNode(true);
     const video=button.querySelector('video');
-    button.querySelector('img').src=asset(index,'.webp');
+    const poster=button.querySelector('img');
+    poster.decoding='async';
     video.muted=true;
     video.addEventListener('playing',()=>button.classList.add('preview-playing'));
     video.addEventListener('error',()=>button.classList.remove('preview-playing'));
@@ -40,7 +42,7 @@
       else goTo(Math.round(scroll.scrollTop/pitch)+relativeSlot(index,selected));
     };
     deck.append(button);
-    return {button,video,index,name};
+    return {button,video,poster,index,name};
   });
 
   // Native scrolling supplies touch momentum and high-resolution wheel input. A
@@ -78,7 +80,6 @@
     if(selected!==current){
       const previous=cards[selected];
       selected=current;updateVideo(previous);
-      counter.textContent=String(current+1).padStart(2,'0')+' / '+String(films.length).padStart(2,'0');
     }
     for(const card of cards){
       const {button,index}=card;
@@ -93,6 +94,7 @@
         }
       }
       if(hidden)continue;
+      if(!card.poster.hasAttribute('src'))card.poster.src=asset(index,'.webp');
       const side=Math.min(1,magnitude), sign=Math.sign(distance);
       const center=side*((feature+peek)/2+gap)+Math.max(0,magnitude-1)*(peek+gap);
       const crop=side*(feature-peek)/2;
@@ -121,8 +123,12 @@
 
   function measure(){
     const position=pitch?scroll.scrollTop/pitch:home;
-    feature=parseFloat(getComputedStyle(cards[0].button).height);
-    gap=parseFloat(getComputedStyle(wall).rowGap);
+    // The first card may be hidden during a resize. The viewport always has the feature height.
+    const height=scroll.clientHeight;
+    const rowGap=parseFloat(getComputedStyle(wall).rowGap);
+    if(!height || !deck.clientHeight || !Number.isFinite(rowGap))return;
+    feature=height;
+    gap=rowGap;
     peek=(deck.clientHeight-feature)/2-gap;
     const step=Math.round((feature+peek)/2+gap);
     if(step<=0)return;
@@ -146,6 +152,7 @@
     scheduleRotation();
   }
   function goTo(slot){
+    if(!pitch)return;
     slot=Math.max(0,Math.min(range,slot));
     clearTimeout(snapTimer);clearTimeout(timer);
     cancelAnimationFrame(animation);

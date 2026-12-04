@@ -1,16 +1,20 @@
 /* A persistent cloud of evenly sampled points travels through the film scenes and into the storyboard workspace. */
 (() => {
   const canvas = document.getElementById('particles');
+  const stage = document.querySelector('.stage');
   const closingButton=document.querySelector('#closing [data-open-brief]');
   const closingHeading=document.getElementById('closing-title');
   const gl = canvas.getContext('webgl', {alpha:true, antialias:false, depth:true, premultipliedAlpha:true});
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const compact = matchMedia('(max-width: 740px)');
+  const phoneArt = matchMedia('(max-width: 740px), (pointer: coarse) and (max-height: 540px)');
   let seed = 18317;
   function random() { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 4294967296; }
   const tau = Math.PI * 2;
   const openingFlowRate = 1.35;
   const finalDensity = .14;
+  const filamentMinSize = 1.62;
+  const filamentShadowFill = .23;
   // Each silhouette shares the same bead identities so adjacent forms can fold into one another.
   // Project each sculpture across the viewport, including its off-screen edges.
   function industryArc(u,v,w,loose) {
@@ -91,7 +95,7 @@
   let clearAreas=new Float32Array(16),protection=0;
   const shapePoints = {};
   let shapeFrom='fan',shapeTo='fan',shapeMix=0,flowWeight=0,sky=1;
-  let smokeWeight=0,filamentWeight=0,cellWeight=0;
+  let smokeWeight=0,filamentWeight=0,cellWeight=0,frameWeight=0;
   let buttonDirty=true;
   let closing=0,buttonX=.5,buttonY=.5,buttonHalfHeight=.025,headingBottom=0;
   const count = compact.matches ? 23800 : 52500;
@@ -193,8 +197,19 @@
       const dy = (code%4096-2048)*deltaUnit*sy;
       points[i+3] = deltaCode(dx)*4096+deltaCode(dy);
     }
+    gradients.tracking=gradientBounds(points);
     if (uploadCells) uploadCells(points);
   }
+  // Project the gradient across each sculpture's own silhouette on both screen sizes.
+  function gradientBounds(points) {
+    let low=Infinity,high=-Infinity;
+    for(let i=0;i<points.length;i+=4){
+      const position=points[i]-.32*points[i+1];
+      low=Math.min(low,position);high=Math.max(high,position);
+    }
+    return [low,1/Math.max(.001,high-low)];
+  }
+  const gradients=Object.fromEntries(Object.entries(shapePoints).map(([key,points])=>[key,gradientBounds(points)]));
   fitCells();
   const cellResize = new ResizeObserver(()=>{fitCells();invalidate();});
   cellResize.observe(cellSlot);
@@ -202,12 +217,15 @@
   // Brush coordinates and drag displacement are measured in short viewport sides.
   const brush = {x:0,y:0,dx:0,dy:0,startX:0,startY:0,held:false};
   let progress=0, pointerX=0,pointerY=0, px=0,py=0, clock=0, previous=0, request=0, paused=reduced.matches;
-  const pause=document.getElementById('pause');
   let firstArtworkPainted=false;
   let paint, openingImage, openingPlane, drawVolume, uploadSamples;
+  let contextLost=false,decodedArtwork;
   const brandColors=new Uint8Array(count*3);
 
-  // Use the artwork's mid-blue before its full per-bead samples arrive.
+  const closingAqua = [136,205,208];
+  const closingPigmentGL='vec3('+closingAqua.map(channel=>(channel/255).toFixed(6)).join(',')+')';
+  const dyedScenes=new Set(['screening','industries','storyboard','hotel','camera','lighting','finish','example']);
+  let paletteWeight=0;
   const baseBlue=[11,110,195];
   for(let i=0;i<count;i++)brandColors.set(baseBlue,i*3);
   const openingWidth=aspect=>Math.min(1,1.90/aspect);
@@ -225,13 +243,7 @@
     buttonDirty=true;viewWidth=entry.contentRect.width;viewHeight=entry.contentRect.height;invalidate();
   }).observe(canvas);
   let renderScale=1,frameWindow=0,frameSamples=0,lastQualityDrop=0;
-  if(gl) {
-    // The opening plate is stationary. Composite it once underneath the moving beads.
-    const plateCanvas=document.createElement('canvas');
-    plateCanvas.setAttribute('aria-hidden','true');
-    plateCanvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none';
-    plateCanvas.hidden=true;canvas.before(plateCanvas);
-    const plateContext=plateCanvas.getContext('2d',{alpha:false});
+  function initializeWebGL(plateCanvas,plateContext) {
     const vs=`
       precision highp float;
       attribute vec3 aFirst,aSecond,aThird,aScatter,aSeed,aBrandColor;
@@ -242,7 +254,11 @@
       uniform float uShapeMix,uFlow,uClosing;
       uniform vec3 uButton;
       uniform float uHeadingBottom;
-      uniform vec3 uMaterial;
+      uniform vec4 uMaterial;
+      uniform sampler2D uStudioLight;
+      uniform float uLightShift;
+      uniform vec4 uGradientRange;
+      uniform float uPaletteWeight;
       uniform vec4 uClear[4];
       uniform float uProtect;
       varying vec3 color;
@@ -250,12 +266,16 @@
       vec2 pathDelta(float code) {
         return (vec2(floor(code/4096.),mod(code,4096.))-2048.)*${deltaUnit};
       }
+      varying vec3 studioLight;
+      varying vec4 pearlSurface;
+      varying vec2 pigmentUV;
       void main(){
         float state=clamp(uProgress,0.,3.);
         // On white, thin the cloud by a stable per-bead rank so the blues stay saturated.
         float density=mix(1.,${finalDensity},smoothstep(2.,3.,state));
         float rank=clamp(aScatter.y/3.6+.5,0.,1.);
         color=aBrandColor;
+        float coordinate=.5,surfaceDepth=0.,faceLight=1.;
         // Cull transparent beads before transforming or rasterizing them.
         float maxRank=max(uFlow<1.?density+.035:0.,uFlow>0.?.565:0.);
         if(rank>maxRank || (uClosing>=1. && aSeed.z<.78)){
@@ -280,6 +300,7 @@
           float tilt=.065*cos(t*.81)+uPointer.y*.08;
           p.xz=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*p.xz;
           p.yz=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt))*p.yz;
+          coordinate=.5+.36*p.x+.13*p.y;surfaceDepth=p.z;
           float perspective=3.9/(3.9-p.z);
           float size=mix(.73,min(.70,uAspect*.82),uCompact);
           float center=mix(.00,.41,smoothstep(.20,.95,state));
@@ -314,6 +335,15 @@
         }
         if(uFlow>0.){
           vec3 form=mix(aShapeFrom.xyz,aShapeTo.xyz,uShapeMix);
+          vec2 axis=vec2(1.,-.32);
+          float fromTone=(dot(aShapeFrom.xy,axis)-uGradientRange.x)*uGradientRange.y;
+          float toTone=(dot(aShapeTo.xy,axis)-uGradientRange.z)*uGradientRange.w;
+          // The industry arc extends offscreen on the right. Follow its visible
+          // height so the lavender crest and the deep blue return both stay in view.
+          float fan=clamp(1.-dot(uMaterial,vec4(1.)),0.,1.);
+          float arcTone=clamp(.06+.79*form.y+.13*form.x,0.,1.);
+          coordinate=mix(coordinate,mix(mix(fromTone,toTone,uShapeMix),arcTone,fan),uFlow);
+          surfaceDepth=mix(surfaceDepth,form.z,uFlow);
           float phase=fract(uTime*(.19+.08*aSeed.y)+13.73*aSeed.z+29.41*aSeed.y);
           vec2 delta=mix(pathDelta(aShapeFrom.w),pathDelta(aShapeTo.w),uShapeMix);
           float flowAlpha=smoothstep(0.,.12,phase)*(1.-smoothstep(.84,1.,phase));
@@ -333,9 +363,17 @@
           float light=face==0.?1.:face==1.?.52:.16;
           float exposure=clamp(.69+.53*form.z,.32,1.1);
           vec3 cubeColor=mix(vec3(.05,.18,.31),vec3(.74,.91,1.),light)*exposure;
+          faceLight=mix(1.,(.52+.70*light)*exposure,uMaterial.z*uFlow);
+          faceLight+=${filamentShadowFill}*(1.-smoothstep(-.9,.65,form.z))*uMaterial.y*uFlow;
           color=mix(color,cubeColor*(.82+.32*aSeed.z),uMaterial.z);
           beadSize*=1.-.25*uMaterial.z-.25*uMaterial.x-uMaterial.y*(.62-.91*smoothstep(.90,1.,aSeed.z));
-          shellCoverage*=1.-.40*uMaterial.x;
+          // Keep the slender back strands legible at one CSS pixel per display pixel.
+          beadSize=mix(beadSize,max(beadSize,${filamentMinSize}),uMaterial.y);
+          // Bring the upper gate and smoke folds into the key light.
+          float upperLight=(1.-smoothstep(mix(.25,.15,uCompact),mix(.64,.40,uCompact),pos.y))*(uMaterial.w+uMaterial.x)*uFlow;
+          faceLight+=upperLight*(.12+.16*aSeed.z);
+          beadSize+=upperLight*(max(0.,2.8-beadSize)+.18*beadSize);
+          shellCoverage*=1.-.40*uMaterial.x*(1.-upperLight);
           gl_PointSize=mix(gl_PointSize,uDensity*beadSize,uFlow);
           opacity=mix(opacity,shellCoverage*flowAlpha*clamp(.9+.1*form.z,.72,1.),uFlow);
           if(uProtect>0.){
@@ -347,6 +385,14 @@
             opacity*=mix(1.,.13+.87*visibility,uProtect*uFlow);
           }
           color*=1.+.075*uFlow*form.z;
+        }
+        if(uClosing>0.)color=${closingPigmentGL}*clamp(.84+.20*aSeed.z+.06*surfaceDepth,.78,1.12);
+        if(uPaletteWeight>0.){
+          float station=.12+.76*coordinate+.10*surfaceDepth+.018*aSeed.y+uLightShift;
+          float across=clamp(.50+.31*surfaceDepth+.16*(aSeed.y-.5),0.,1.);
+          studioLight=texture2D(uStudioLight,vec2(fract(station),across)).rgb*faceLight;
+          pearlSurface=vec4(clamp(.49+.36*surfaceDepth+.14*(aSeed.y-.5),0.,1.),aSeed.z,.5,surfaceDepth);
+          pigmentUV=vec2(.13+.74*coordinate,.50-.33*screen.y);
         }
         if(uClosing>0.) {
           // The far end dissolves as beads enter; the near end disappears under the CTA.
@@ -377,7 +423,12 @@
         gl_Position=vec4(screen,clamp(depth,-.99,.99),1.);
       }`;
     const fs=`
-      precision mediump float;
+      precision highp float;
+      uniform float uPaletteWeight;
+      varying vec3 studioLight;
+      varying vec4 pearlSurface;
+      varying vec2 pigmentUV;
+      ${studioPearls.shader}
       varying vec3 color;
       varying float opacity;
       void main(){
@@ -385,7 +436,9 @@
         float r=dot(uv,uv);
         if(r>1.||opacity<=0.)discard;
         float glow=pow(max(0.,1.-length(uv+vec2(.32,.37))),3.);
-        gl_FragColor=vec4(color*(1.-.24*r)+.31*glow,opacity*(1.-smoothstep(.60,1.,r)));
+        vec3 bead=color*(1.-.24*r)+.31*glow;
+        if(uPaletteWeight>0.)bead=mix(bead,studioPearl(uv,r,studioLight,pearlSurface,pigmentUV),uPaletteWeight);
+        gl_FragColor=vec4(bead,opacity*(1.-smoothstep(.60,1.,r)));
       }`;
     function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
     const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
@@ -415,14 +468,22 @@
         gl.bindBuffer(gl.ARRAY_BUFFER,shapeBuffers[key]);gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,4,gl.FLOAT,false,0,0);
       });
     }
+    const studioLightTexture=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,studioLightTexture);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,255]));
     uploadSamples=(pixels,title,light,pearls,grain)=>{
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,field,gl.STATIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.bufferData(gl.ARRAY_BUFFER,brandColors,gl.STATIC_DRAW);
       openingPlane=window.createOpeningPlane(gl,shader,openingImage,pixels);
-      drawVolume=window.createOpeningVolume(gl,null,shader,title,light,pearls,grain);
+      drawVolume=window.createOpeningVolume(gl,null,shader,title,light,pearls,grain,phoneArt.matches,profile=>{
+        gl.bindTexture(gl.TEXTURE_2D,studioLightTexture);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,profile.width,profile.height,0,gl.RGBA,gl.UNSIGNED_BYTE,profile.pixels);
+      });
     };
     gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.bufferData(gl.ARRAY_BUFFER,brandColors,gl.STATIC_DRAW);
-    const uniform=Object.fromEntries(['Progress','Time','Aspect','Density','Compact','Reduced','Pointer','Brush','Flow','ShapeMix','Clear[0]','Protect','Closing','Button','HeadingBottom','Material'].map(k=>[k,gl.getUniformLocation(program,'u'+k)]));
+    const uniform=Object.fromEntries(['Progress','Time','Aspect','Density','Compact','Reduced','Pointer','Brush','Flow','ShapeMix','Clear[0]','Protect','Closing','Button','HeadingBottom','Material','GradientRange','StudioLight','LightShift','PaletteWeight'].map(k=>[k,gl.getUniformLocation(program,'u'+k)]));
     gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
     // Keep original draw order while omitting beads that the shader always culls.
     function visibleIndices(include){
@@ -437,26 +498,33 @@
     const finalPage=visibleIndices(rank=>rank<=finalDensity+.036);
     const atButton=visibleIndices((rank,shine)=>rank<=finalDensity+.036 && shine>=.779);
     let boundFrom,boundTo,plateViewWidth=0,plateViewHeight=0,plateDpr=0;
+    function resizeBuffer(w,h){
+      if(canvas.width===w && canvas.height===h)return;
+      canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);
+    }
     paint=()=>{
       if(!viewWidth||!viewHeight)return;
       const atOpening=progress<=.05 && sky===1 && flowWeight===0;
-      const density=Math.min(devicePixelRatio,atOpening?2:1.5,
-        Math.sqrt((atOpening?4800000:1450000)/(viewWidth*viewHeight)))*renderScale;
+      const fullDensity=Math.min(devicePixelRatio,atOpening?2:1.5,
+        Math.sqrt((atOpening?4800000:1450000)/(viewWidth*viewHeight)));
+      const density=(atOpening && phoneArt.matches?Math.min(fullDensity,1.5):fullDensity)*renderScale;
       const w=Math.round(viewWidth*density),h=Math.round(viewHeight*density);
-      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
-      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       const state=progress;
       const cachedPlate=!!(atOpening && openingPlane && plateContext);
       if(plateCanvas.hidden===cachedPlate)plateCanvas.hidden=!cachedPlate;
+      if(cachedPlate && (viewWidth!==plateViewWidth || viewHeight!==plateViewHeight || devicePixelRatio!==plateDpr)){
+        // Render type at its original resolution once; only the animated layer is downsampled.
+        const plateDensity=phoneArt.matches?fullDensity:density;
+        plateCanvas.width=Math.round(viewWidth*plateDensity);plateCanvas.height=Math.round(viewHeight*plateDensity);
+        resizeBuffer(plateCanvas.width,plateCanvas.height);
+        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        openingPlane(plateCanvas.width/plateCanvas.height,1,1);
+        plateContext.drawImage(canvas,0,0);
+        plateViewWidth=viewWidth;plateViewHeight=viewHeight;plateDpr=devicePixelRatio;
+      }
+      resizeBuffer(w,h);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       if(cachedPlate){
-        // Resize and populate the backing only when its pixel dimensions change.
-        if(viewWidth!==plateViewWidth || viewHeight!==plateViewHeight || devicePixelRatio!==plateDpr){
-          openingPlane(w/h,1,1);
-          plateCanvas.width=w;plateCanvas.height=h;
-          plateContext.drawImage(canvas,0,0);
-          plateViewWidth=viewWidth;plateViewHeight=viewHeight;plateDpr=devicePixelRatio;
-          gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-        }
         drawVolume(w,h,clock,1,px,py);boundFrom=null;
       }else if(openingPlane && sky>0){
         const plate=plateOpacity(state);
@@ -471,7 +539,10 @@
       gl.uniform1f(uniform.Progress,state);gl.uniform1f(uniform.Time,clock);gl.uniform1f(uniform.Aspect,w/h);
       gl.uniform1f(uniform.Density,density);gl.uniform1f(uniform.Compact,+compact.matches);gl.uniform1f(uniform.Reduced,+(paused||reduced.matches));
       gl.uniform4fv(uniform['Clear[0]'],clearAreas);gl.uniform1f(uniform.Protect,protection);
-      gl.uniform3f(uniform.Material,smokeWeight,filamentWeight,cellWeight);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,studioLightTexture);gl.uniform1i(uniform.StudioLight,0);
+      gl.uniform1f(uniform.LightShift,studioPearls.lightShift(clock));gl.uniform1f(uniform.PaletteWeight,paletteWeight);
+      gl.uniform4f(uniform.GradientRange,...gradients[shapeFrom],...gradients[shapeTo]);
+      gl.uniform4f(uniform.Material,smokeWeight,filamentWeight,cellWeight,frameWeight);
       gl.uniform1f(uniform.Flow,flowWeight);gl.uniform1f(uniform.ShapeMix,shapeMix);
       gl.uniform1f(uniform.HeadingBottom,headingBottom);gl.uniform1f(uniform.Closing,closing);gl.uniform3f(uniform.Button,buttonX,buttonY,buttonHalfHeight);
       gl.uniform2f(uniform.Pointer,px,py);
@@ -482,33 +553,67 @@
         gl.drawElements(gl.POINTS,subset.used,gl.UNSIGNED_SHORT,0);
       }else gl.drawArrays(gl.POINTS,0,count);
     };
+  }
+  if(gl){
+    // Keep the same DOM layers, scene state and decoded artwork across context loss.
+    const plateCanvas=document.createElement('canvas');
+    plateCanvas.setAttribute('aria-hidden','true');
+    plateCanvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none';
+    plateCanvas.hidden=true;canvas.before(plateCanvas);
+    const plateContext=plateCanvas.getContext('2d');
+    function restoreRenderer(){
+      initializeWebGL(plateCanvas,plateContext);
+      if(decodedArtwork)uploadSamples(...decodedArtwork);
+      contextLost=false;
+      invalidate();
+    }
+    canvas.addEventListener('webglcontextlost',event=>{
+      event.preventDefault();
+      contextLost=true;
+      stage.classList.add('gpu-offline');
+      plateCanvas.hidden=true;
+      cancelAnimationFrame(request);request=0;previous=0;
+      uploadCells=null;uploadSamples=null;
+      paint=null;openingPlane=null;drawVolume=null;firstArtworkPainted=false;
+    });
+    canvas.addEventListener('webglcontextrestored',restoreRenderer);
+    if(!gl.isContextLost())restoreRenderer();
   } else {
     const ctx=canvas.getContext('2d');
-    const clearSky=document.createElement('canvas');
     const sprites=document.createElement('canvas');
     const spriteSize=12;
     sprites.width=spriteSize*32;sprites.height=spriteSize;
-    clearSky.width=2;clearSky.height=96;
-    uploadSamples=(_pixels,title,light,pearls,grain)=>{
-      drawVolume=window.createOpeningVolume(null,ctx,null,title,light,pearls,grain);
-      const skyBrush=clearSky.getContext('2d');
-      for(const [column,pos] of [[0,.008],[1,.992]]){
-        skyBrush.drawImage(openingImage,Math.floor(pos*openingImage.width),0,1,openingImage.height,column,0,1,clearSky.height);
+    const swatches=Array.from({length:32},()=>[0,0,0,0]);
+    function paintBead(brush,x,y,rgb){
+      const radius=spriteSize/2;
+      const shade=brush.createRadialGradient(x-1.8,y-2,0,x,y,radius);
+      const tint=(factor,light)=>'rgb('+rgb.map(value=>Math.min(255,Math.round(value*factor+light))).join(',')+')';
+      shade.addColorStop(0,tint(1,65));shade.addColorStop(.42,tint(1,0));shade.addColorStop(1,tint(.70,0));
+      brush.fillStyle=shade;brush.beginPath();brush.arc(x,y,radius,0,tau);brush.fill();
+    }
+    const aquaShades=16,aquaSprites=document.createElement('canvas');
+    aquaSprites.width=spriteSize*aquaShades;aquaSprites.height=spriteSize;
+    const aquaBrush=aquaSprites.getContext('2d');
+    for(let i=0;i<aquaShades;i++){
+      const light=.78+.34*i/(aquaShades-1);
+      paintBead(aquaBrush,(i+.5)*spriteSize,spriteSize/2,closingAqua.map(channel=>channel*light));
+    }
+    let lightProfile,pearlSprites;
+    function drawSwatches(){
+      const brush=sprites.getContext('2d');
+      for(let i=0;i<32;i++){
+        const [r,g,b,n]=swatches[i];if(!n)continue;
+        paintBead(brush,(i+.5)*spriteSize,spriteSize/2,[r/n,g/n,b/n]);
       }
-      const swatches=Array.from({length:32},()=>[0,0,0,0]);
+    }
+    uploadSamples=(_pixels,title,light,pearls,grain)=>{
+      drawVolume=window.createOpeningVolume(null,ctx,null,title,light,pearls,grain,phoneArt.matches,profile=>{lightProfile=profile;});
+      pearlSprites=studioPearls.atlas(phoneArt.matches);
       for(let i=0;i<count;i++){
         const at=i*3, bin=swatches[brandColors[at+1]>>3];
         bin[0]+=brandColors[at];bin[1]+=brandColors[at+1];bin[2]+=brandColors[at+2];bin[3]++;
       }
-      const brush=sprites.getContext('2d');
-      for(let i=0;i<32;i++){
-        const [r,g,b,n]=swatches[i];if(!n)continue;
-        const x=(i+.5)*spriteSize,y=spriteSize/2;
-        const shade=brush.createRadialGradient(x-1.8,y-2,0,x,y,y);
-        const tint=(factor,light)=>'rgb('+[r,g,b].map(sum=>Math.min(255,Math.round(sum/n*factor+light))).join(',')+')';
-        shade.addColorStop(0,tint(1,65));shade.addColorStop(.42,tint(1,0));shade.addColorStop(1,tint(.70,0));
-        brush.fillStyle=shade;brush.beginPath();brush.arc(x,y,y,0,tau);brush.fill();
-      }
+      drawSwatches();
     };
     paint=()=>{
       const w=Math.round(viewWidth),h=Math.round(viewHeight);
@@ -518,19 +623,10 @@
       // Return from the frame to the filmstrip using the same scatter and easing.
       const position=state>2?4-state:state;
       const plate=plateOpacity(position), fraction=openingWidth(w/h);
-      if(openingImage && sky>0){
-        const imgHeight=w*fraction*openingImage.height/openingImage.width;
-        const top=h*.48-imgHeight/2;
-        ctx.globalAlpha=sky;
-        if(top>0)ctx.drawImage(clearSky,0,0,2,1,0,0,w,top+1);
-        ctx.drawImage(clearSky,0,top,w,imgHeight);
-        if(top+imgHeight<h)ctx.drawImage(clearSky,0,95,2,1,0,top+imgHeight-1,w,h-top-imgHeight+1);
-        ctx.globalAlpha=1;
-      }
       if(openingImage && plate>0){
         const iw=w*fraction, ih=iw*openingImage.height/openingImage.width;
         const left=(w-iw)/2,top=h*.48-ih/2;
-        ctx.globalAlpha=plate;
+        ctx.globalAlpha=sky*plate;
         ctx.drawImage(openingImage,left,top,iw,ih);
         ctx.globalAlpha=1;
         if(sky*plateOpacity(state)>0)drawVolume(w,h,clock,sky*plateOpacity(state),px,py);
@@ -543,6 +639,7 @@
       const tail=Math.max(0,state-2);
       const density=1-(1-finalDensity)*tail*tail*(3-2*tail);
       const from=shapePoints[shapeFrom],to=shapePoints[shapeTo];
+      const [fromMin,fromScale]=gradients[shapeFrom],[toMin,toScale]=gradients[shapeTo];
       const shortSide=Math.min(w,h),breath=Math.sin(clock*.13),roll=Math.cos(clock*.11);
       const pointerStrength=Math.hypot(px,py);
       const gather=paused?0:smoothRange(0,.48,closing),fold=smoothRange(.38,1,closing);
@@ -556,6 +653,10 @@
       const sway=Math.sin(clock*.24)*.14;
       const opening=1-Math.min(1,position/.65),compactView=compact.matches;
       const tubeOpacity=.93*(1-.40*smokeWeight);
+      const lightShift=studioPearls.lightShift(clock);
+      const fan=Math.max(0,1-frameWeight-cellWeight-smokeWeight-filamentWeight);
+      const {atlas,cell,hues,tones,variants}=pearlSprites;
+      const lightTop=compactView?.15:.25, lightBottom=compactView?.40:.64;
       for(let i=0;i<count;i+=stride){
         const s=i*15,a=s+ci*3,b=a+3;
         const rank=field[s+10]/3.6+.5;
@@ -568,6 +669,7 @@
         const y=field[a+1]*(1-t)+field[b+1]*t+field[s+10]*fade;
         const z=field[a+2]*(1-t)+field[b+2]*t;
         const perspective=3.9/(3.9-z);
+        let coordinate=.5+.36*x+.13*y,surfaceDepth=z,faceLight=1;
 
         const bx=w*(.5+field[s]*fraction/2),by=h*.48-field[s+1]*w*fraction/2;
         const sx=center*w+(x+sway*z)*scale*perspective;
@@ -582,11 +684,18 @@
         }
         if(flowWeight>0){
           const j=i*4, depth=from[j+2]+(to[j+2]-from[j+2])*shapeMix;
+          const fromTone=(from[j]-.32*from[j+1]-fromMin)*fromScale;
+          const toTone=(to[j]-.32*to[j+1]-toMin)*toScale;
+          const shapeTone=fromTone+(toTone-fromTone)*shapeMix;
+          const arcX=from[j]+(to[j]-from[j])*shapeMix,arcY=from[j+1]+(to[j+1]-from[j+1])*shapeMix;
+          const arcTone=Math.max(0,Math.min(1,.06+.79*arcY+.13*arcX));
+          coordinate+=(shapeTone+(arcTone-shapeTone)*fan-coordinate)*flowWeight;
+          surfaceDepth+=(depth-surfaceDepth)*flowWeight;
           const start=from[j+3],end=to[j+3],travel=(phase-.5)*deltaUnit;
           const dxCode=(1-shapeMix)*Math.floor(start/4096)+shapeMix*Math.floor(end/4096)-2048;
           const dyCode=(1-shapeMix)*(start%4096)+shapeMix*(end%4096)-2048;
-          let x0=(from[j]+(to[j]-from[j])*shapeMix+dxCode*travel)*w+shortSide*depth*(.007*breath+.035*px);
-          let y0=(from[j+1]+(to[j+1]-from[j+1])*shapeMix+dyCode*travel)*h+shortSide*depth*(.004*roll+.027*py);
+          let x0=(arcX+dxCode*travel)*w+shortSide*depth*(.007*breath+.035*px);
+          let y0=(arcY+dyCode*travel)*h+shortSide*depth*(.004*roll+.027*py);
           const dx=x0-w*(px*.5+.5),dy=y0-h*(py*.5+.5);
           const local=.28*pointerStrength*Math.exp(-19*(dx*dx+dy*dy)/(h*h));
           x0+=dx*local;y0+=dy*local;
@@ -604,10 +713,20 @@
             const face=Math.floor(Math.min(.999999,field[s+11]/3.6+.5)*3);
             const exposure=Math.max(.32,Math.min(1,.69+.53*depth));
             const light=face===0?1:face===1?.52:.16;
-            alpha*=1-cellWeight*(1-exposure*light);
+            faceLight+=((.52+.70*light)*exposure-1)*cellWeight*flowWeight;
+            alpha*=1-cellWeight*(1-exposure*light)*(1-paletteWeight);
           }
+          const upperLight=(1-smoothRange(lightTop,lightBottom,y0/h))*(frameWeight+smokeWeight)*flowWeight;
+          faceLight+=upperLight*(.12+.16*field[s+14]);
+          if(upperLight && smokeWeight)alpha+=tubeAlpha*flowWeight*(.40*smokeWeight*upperLight)/(1-.40*smokeWeight);
           const materialSize=1-.26*cellWeight-.25*smokeWeight-filamentWeight*(.62-.91*smoothRange(.90,1,field[s+14]));
-          size+=((2.1+2.8*field[s+14]**2)*(1+.17*depth)*materialSize-size)*flowWeight;
+          let beadSize=(2.1+2.8*field[s+14]**2)*(1+.17*depth)*materialSize;
+          if(filamentWeight){
+            beadSize+=Math.max(0,filamentMinSize-beadSize)*filamentWeight;
+            faceLight+=filamentShadowFill*(1-smoothRange(-.9,.65,depth))*filamentWeight*flowWeight;
+          }
+          beadSize+=upperLight*(Math.max(0,2.8-beadSize)+.18*beadSize);
+          size+=(beadSize-size)*flowWeight;
         }
         if(closing>0){
           const travel=(field[s+13]+clock*.050)%1,tail=(1-travel)**1.55;
@@ -627,9 +746,32 @@
         }
         if(drawX < -8 || drawX > w+8 || drawY < -8 || drawY > h+8)continue;
         size*=softSize;
-        ctx.globalAlpha=alpha;
-        const bin=brandColors[i*3+1]>>3;
-        ctx.drawImage(sprites,bin*spriteSize,0,spriteSize,spriteSize,drawX-size/2,drawY-size/2,size,size);
+        const left=drawX-size/2,top=drawY-size/2;
+        const dyeAlpha=alpha*paletteWeight;
+        if(paletteWeight<1){
+          ctx.globalAlpha=(alpha-dyeAlpha)/(1-dyeAlpha);
+          if(closing>0){
+            const light=.84+.20*field[s+14]+.06*surfaceDepth;
+            const shade=Math.round(Math.max(0,Math.min(1,(light-.78)/.34))*(aquaShades-1));
+            ctx.drawImage(aquaSprites,shade*spriteSize,0,spriteSize,spriteSize,left,top,size,size);
+          }else{
+            const bin=brandColors[i*3+1]>>3;
+            ctx.drawImage(sprites,bin*spriteSize,0,spriteSize,spriteSize,left,top,size,size);
+          }
+        }
+        if(paletteWeight>0){
+          const station=.12+.76*coordinate+.10*surfaceDepth+.018*field[s+13]+lightShift;
+          const across=Math.max(0,Math.min(1,.50+.31*surfaceDepth+.16*(field[s+13]-.5)));
+          const column=Math.floor((station-Math.floor(station))*lightProfile.width);
+          const row=Math.min(lightProfile.height-1,Math.floor(across*lightProfile.height));
+          const light=lightProfile.pixels[4*(row*lightProfile.width+column)+1]/255*faceLight;
+          const tone=Math.round(Math.max(0,Math.min(1,light))*(tones-1));
+          const hue=Math.round(studioPearls.pigmentPosition(.13+.74*coordinate,.17+.66*drawY/h,surfaceDepth)*(hues-1));
+          const facing=Math.max(0,Math.min(1,.49+.36*surfaceDepth+.14*(field[s+13]-.5)));
+          const variant=Math.round(Math.max(0,Math.min(1,field[s+14]+.42*(facing-.5)))*(variants-1));
+          ctx.globalAlpha=dyeAlpha;
+          ctx.drawImage(atlas,tone*cell,(hue*variants+variant)*cell,cell,cell,left,top,size,size);
+        }
       }
       ctx.globalAlpha=1;
     };
@@ -642,12 +784,13 @@
       const k=i*15;field[k]=2*(x/img.width-.5);field[k+1]=2*(img.height*.5-y)/img.width;field[k+2]=(random()-.5)*.15;
       brandColors.set([r,g,b],i*3);
     }
-    if(uploadSamples)uploadSamples(pixels,title,light,pearls,grain);
+    if(gl)decodedArtwork=[pixels,title,light,pearls,grain];
+    if(uploadSamples && !contextLost)uploadSamples(pixels,title,light,pearls,grain);
     invalidate();
   });
   function draw(now){
     request=0;
-    if(document.hidden)return;
+    if(document.hidden || !paint)return;
     // Change quality only after sustained frame pressure, never for an isolated long frame.
     if(gl && !paused && previous){
       frameWindow+=Math.min(now-previous,100);frameSamples++;
@@ -679,23 +822,22 @@
     paint();
     if(!firstArtworkPainted && drawVolume && viewWidth>0 && viewHeight>0){
       firstArtworkPainted=true;
-      document.querySelector('.stage').classList.add('art-ready');
+      stage.classList.add('art-ready');
+      stage.classList.remove('gpu-offline');
     }
     if(!paused)invalidate();
   }
-  function invalidate(){if(!request&&!document.hidden)request=requestAnimationFrame(draw);}
-  function pauseState(){
+  function invalidate(){if(!request&&!document.hidden&&!contextLost)request=requestAnimationFrame(draw);}
+  reduced.addEventListener('change',()=>{
+    paused=reduced.matches;
     if(paused)clearBrush();
-    pause.textContent=paused?siteCopy('播放动效', "Play motion"):siteCopy('暂停动效', "Pause motion");
-    pause.setAttribute('aria-pressed',String(paused));pause.classList.toggle('paused',paused);invalidate();
-  }
-  pause.addEventListener('click',()=>{paused=!paused;previous=0;pauseState();});
-  reduced.addEventListener('change',()=>{paused=reduced.matches;previous=0;pauseState();});
+    previous=0;
+    invalidate();
+  });
   document.addEventListener('pointermove',e=>{
     if(paused || e.pointerType==='touch')return;
     pointerX=e.clientX/innerWidth*2-1;pointerY=e.clientY/innerHeight*2-1;
   });
-  const stage = canvas.closest('.stage') || document.querySelector('.stage');
   function clearBrush(){
     brush.held=false; brush.dx=brush.dy=0;
   }
@@ -732,15 +874,17 @@
   const inviteResize=new ResizeObserver(refreshButton);
   inviteResize.observe(closingButton);inviteResize.observe(closingHeading);
   closingButton.addEventListener('transitionend',refreshButton);
-  window.particleScene={set(value,from,to,mix,weight,skyOpacity,closingProgress,rects,maskWeight){
+  window.particleScene={set(value,from,to,mix,weight,skyOpacity,closingProgress,rects,maskWeight,fromKey,toKey){
+    paletteWeight=(Number(dyedScenes.has(fromKey))*(1-mix)+Number(dyedScenes.has(toKey))*mix)*(1-smoothRange(0,1,closingProgress));
     progress=value;flowWeight=weight;sky=skyOpacity;
     shapeFrom=from||to||'fan';shapeTo=to||from||'fan';shapeMix=mix;
     smokeWeight=(1-mix)*Number(shapeFrom==='light')+mix*Number(shapeTo==='light');
     filamentWeight=(1-mix)*Number(shapeFrom==='cut')+mix*Number(shapeTo==='cut');
     cellWeight=(1-mix)*Number(shapeFrom==='tracking')+mix*Number(shapeTo==='tracking');
+    frameWeight=(1-mix)*Number(shapeFrom==='frames')+mix*Number(shapeTo==='frames');
     buttonDirty=true;closing=closingProgress;clearAreas=rects;protection=maskWeight;
     invalidate();
   }};
   window.addEventListener('resize',invalidate);
-  pauseState();invalidate();
+  invalidate();
 })();

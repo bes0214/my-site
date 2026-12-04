@@ -1,5 +1,13 @@
-/* Sample the transition from the original art. Render the opening on its clean sky and type plate. */
-window.loadOpeningArtwork = function(onLoad) {
+/* Canvas can read same-origin artwork directly. File previews use embedded copies. */
+const portableArtworkReady = location.protocol === 'file:' ? new Promise(resolve => {
+  const bundle = document.createElement('script');
+  bundle.onload = bundle.onerror = resolve;
+  bundle.src = 'assets/portable-art.js';
+  document.head.append(bundle);
+}) : null;
+
+window.loadOpeningArtwork = async function(onLoad) {
+  if (portableArtworkReady) await portableArtworkReady;
   const img = new Image();
   img.src=window.portableOpeningArt?.cover || 'assets/brand-loop.webp';
   const plate=new Image(),title=new Image(),light=new Image(),pearls=new Image(),grain=new Image();
@@ -23,6 +31,7 @@ window.loadOpeningArtwork = function(onLoad) {
         if(b-r>61 && b-g>14 && g>r+13) beads.push([x,y,r,g,b]);
       }
     }
+    brush.clearRect(0,0,bitmap.width,bitmap.height);
     brush.drawImage(plate,0,0);
     onLoad(plate,beads,brush.getImageData(0,0,bitmap.width,bitmap.height).data,title,light,pearls,grain);
   }).catch(()=>{});
@@ -44,17 +53,8 @@ window.createOpeningPlane = function(gl,shader,img,pixels) {
     void main(){
       float width=min(1.,1.90/aspect);
       vec2 uv=(screen-vec2(.5,.48))*vec2(1.,1./aspect)/(width*vec2(1.,676./1586.))+.5;
-      vec4 sampleAtRest=texture2D(art,uv);
-      vec3 color=sampleAtRest.rgb;
-      float boundary=uv.y<.5 ? 0. : 1.;
-      vec3 edge=mix(texture2D(art,vec2(.09,boundary)).rgb,texture2D(art,vec2(.91,boundary)).rgb,clamp(uv.x,0.,1.));
-      float inside=smoothstep(-.045,.095,min(uv.y,1.-uv.y));
-      if(artwork<1.){
-        vec3 clean=mix(texture2D(art,vec2(.008,uv.y)).rgb,texture2D(art,vec2(.992,uv.y)).rgb,clamp(uv.x,0.,1.));
-        color=mix(clean,color,artwork);
-      }
-      color=mix(edge,color,inside);
-      gl_FragColor=vec4(color*opacity,opacity);
+      float ink=texture2D(art,uv).a*artwork*opacity;
+      gl_FragColor=vec4(vec3(ink),ink);
     }`);
   const program=gl.createProgram();
   gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
@@ -68,7 +68,7 @@ window.createOpeningPlane = function(gl,shader,img,pixels) {
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,img.naturalWidth,img.naturalHeight,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
   const u=Object.fromEntries(['art','aspect','opacity','artwork'].map(k=>[k,gl.getUniformLocation(program,k)]));
   return (aspect,opacity,artwork)=>{
-    if(opacity<=0)return;
+    if(opacity<=0 || artwork<=0)return;
     gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.enableVertexAttribArray(corner);gl.vertexAttribPointer(corner,2,gl.FLOAT,false,0,0);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(u.art,0);

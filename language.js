@@ -3,11 +3,21 @@ window.siteCopy = (chinese, english) => document.documentElement.lang === 'en' ?
 
 const languageSwitch = document.getElementById('language-switch');
 const otherEdition = languageSwitch.getAttribute('href');
+const stage = document.querySelector('.stage');
+const closingPage = document.getElementById('closing');
 function updateLanguageDestination() {
-  const stage = document.querySelector('.stage');
-  const chapter = document.getElementById('closing').inert ? stage.dataset.chapter : 'closing';
+  const chapter = closingPage.inert ? stage.dataset.chapter : 'closing';
   languageSwitch.href = otherEdition + (chapter && chapter !== 'opening' ? '#' + chapter : '');
 }
-languageSwitch.addEventListener('focus', updateLanguageDestination);
-languageSwitch.addEventListener('pointerdown', updateLanguageDestination);
-languageSwitch.addEventListener('click', updateLanguageDestination);
+stage.addEventListener('chapterchange', updateLanguageDestination);
+new MutationObserver(updateLanguageDestination).observe(closingPage, {attributes:true, attributeFilter:['inert']});
+updateLanguageDestination();
+languageSwitch.addEventListener('click', event => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+      event.altKey || event.shiftKey) return;
+  const chapter = languageSwitch.hash.slice(1);
+  if (chapter) {
+    event.preventDefault();
+    location.assign(otherEdition + '#switch-language-' + chapter);
+  }
+});

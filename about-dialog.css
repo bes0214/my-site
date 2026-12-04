@@ -75,11 +75,6 @@ html:has(#about-dialog[open]) { overflow: hidden; }
 .contact-emails { display:grid; justify-items:start; gap:12px; margin:2px 0 20px; }
 .contact-emails > div { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:.3em; }
 .contact-emails a { font-size:1.08rem; text-decoration:underline; text-decoration-color:#a1afa4; text-underline-offset:4px; }
-.contact-footer-button {
-  margin-left:auto; padding:8px 16px; border:1px solid #80919a; border-radius:999px;
-  background:transparent; color:#283f4e; font-size:14px;
-}
-.contact-footer-button:hover { background:#eaf1f4; }
 #wecom-preview {
   display:none; position:fixed; inset:auto; margin:0; width:min(460px,48dvh,calc(100vw - 24px)); box-sizing:border-box;
   padding:8px; border:1px solid #bcc6c0; border-radius:9px; background:#fff; box-shadow:0 8px 34px #14292338;
@@ -92,7 +87,6 @@ html:has(#about-dialog[open]) { overflow: hidden; }
 .contact-card-images img { display:block; max-width:calc(50% - 4px); max-height:calc(86dvh - 54px); width:auto; height:auto; }
 .contact-close { display:block; position:sticky; top:6px; z-index:1; margin:6px 8px 2px auto; width:38px; height:38px; border-radius:50%; background:#22342e; color:white; font:24px/1 Arial,sans-serif; }
 html:has(#contact-cards[open]) { overflow:hidden; }
-@media(max-width:740px) { .contact-footer-button { order:4; margin-left:0; } }
 @media(max-width:540px) {
   .contact-card-images { display:grid; gap:10px; }
   .contact-card-images img { width:100%; max-width:100%; max-height:none; }

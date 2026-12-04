@@ -4,12 +4,13 @@
   const backdrop=document.querySelector('.scene-backdrop');
   const closingScreen=document.getElementById('closing');
   const workspace=document.querySelector('.workspace-panel');
-  const mast=document.getElementById('mast');
+  const themeColor=document.querySelector('meta[name="theme-color"]');
+  const aquaTheme=themeColor.content;
   const chapters = Array.from(document.querySelectorAll('[data-scene]'), el => ({
     el, key: el.dataset.scene, flow: el.dataset.flow,
-    dark:el.hasAttribute('data-dark'), sky:Number(el.hasAttribute('data-sky')),
+    sky:Number(el.hasAttribute('data-sky')),
     textAreas:el.querySelectorAll('.industry-spread .chapter-copy,.industry-gallery,.camera h2,.camera .chapter-note,.camera .folio-foot p'),
-    cloud: Number(el.dataset.cloud), paper: Number(el.dataset.paper || 0), night: Number(el.dataset.night || 0)
+    cloud: Number(el.dataset.cloud)
   }));
   const last = chapters.length - 1;
   const keys = chapters.map(chapter => chapter.key);
@@ -22,14 +23,20 @@
   const maskRects=new Float32Array(4*4);
   const maskedChapters=chapters.filter(chapter=>chapter.textAreas.length);
   for(const chapter of maskedChapters)chapter.rects=new Float32Array(16);
-  const rail=stage.querySelector('.stage-rail');
+  const returnHome=document.getElementById('return-home');
+  const closingActions=closingScreen.querySelector('.closing-actions');
+  const main=document.querySelector('main');
   let active=-1,updateFrame=0,range=1,journeyTop=0,closingSpan=1,viewHeight=1;
   let stops=[],turnFrame=0,settleTimer,gestureTimer;
   let lastWheel=-Infinity,wheelDirection=0,wheelTravel=0,wheelCommitted=false;
   let reverseTravel=0,tailMinimum=Infinity,previousDelta=0,committedAt=-Infinity,turnTarget=null;
   let touch=null;
+  let pendingEntry = window.entryChapter;
   function measureEnding(){
-    range=Math.max(1,journey.offsetHeight-stage.offsetHeight);
+    const travel = journey.offsetHeight-stage.offsetHeight;
+    // WebKit can run deferred scripts before applying the linked styles on a cold load.
+    if (travel <= 0 || getComputedStyle(backdrop).position !== 'fixed') return;
+    range=travel;
     journeyTop=journey.getBoundingClientRect().top+scrollY;
     const view=backdrop.getBoundingClientRect();
     viewHeight=view.height;
@@ -48,11 +55,21 @@
     const end=Math.min(stops[last]+step,scroller.scrollHeight-scroller.clientHeight);
     closingSpan=Math.max(1,end-stops[last]);
     stops.push(end);
-    schedule();
+    if (pendingEntry) {
+      const chapter = pendingEntry;
+      pendingEntry = null;
+      showEntry(chapter);
+      if (chapter !== 'opening' && (keys.includes(chapter) || chapter === 'closing')) {
+        history.replaceState(history.state,'','#' + chapter);
+      }
+    } else {
+      schedule();
+    }
   }
 
   function update() {
     updateFrame = 0;
+    if (!stops.length) return;
     const y=window.scrollY;
     const position = clamp((y-journeyTop)/range)*last;
     const first = Math.min(Math.floor(position),last-1);
@@ -61,25 +78,18 @@
     const index = Math.round(position);
     const lowerPage = clamp(position-(last-1));
     const leave = smooth(lowerPage/.50), enter = smooth((lowerPage-.17)/.76);
-    const paper = lerp(a.paper,b.paper,mix);
-    const darkness = lerp(a.night,b.night,mix);
     const flowWeight = Math.round(lerp(Number(!!a.flow),Number(!!b.flow),mix)*10000)/10000;
     const sky = lerp(a.sky,b.sky,mix);
-    backdrop.classList.toggle('studio-light',sky<1);
-    backdrop.style.setProperty('--darkness',darkness.toFixed(4));
-    backdrop.style.setProperty('--lower-page',paper.toFixed(4));
-    mast.style.setProperty('--lower-page',paper.toFixed(4));
-    rail.style.opacity=String(.8*(1-leave));
-    stage.classList.toggle('reel-ready',Math.abs(position-screening)<.12 && !turnFrame && performance.now()-lastWheel>180);
-    stage.classList.toggle('night',darkness>.53);
-    const closing=clamp((y-stops[last])/closingSpan);
-    const wash=lerp(Number(a.dark),Number(b.dark),mix)*(1-smooth(closing));
-    const darkInkSurface=wash>.49;
-    mast.classList.toggle('case-study',index===last && darkInkSurface);
-    mast.classList.toggle('night',darkness>.53||darkInkSurface);
-    stage.classList.toggle('dark-chapter',darkInkSurface);
-    mast.classList.toggle('paper',lowerPage>0&&!darkInkSurface);
 
+    stage.classList.toggle('reel-ready',Math.abs(position-screening)<.12 && !turnFrame && performance.now()-lastWheel>180);
+    const closing=clamp((y-stops[last])/closingSpan);
+    const atClosing=closing>=.55;
+    if(document.documentElement.classList.contains('at-closing')!==atClosing){
+      document.documentElement.classList.toggle('at-closing',atClosing);
+      themeColor.content=atClosing?'#ffffff':aquaTheme;
+      if(atClosing)closingActions.append(returnHome);
+      else main.after(returnHome);
+    }
     const caseExit=smooth(closing/.57);
     const inviteEnter=smooth((closing-.35)/.6);
     workspace.style.translate='0 '+(reduced.matches?0:-42*caseExit).toFixed(2)+'px';
@@ -91,7 +101,6 @@
       closingScreen.inert=closing<.55;
       closingScreen.setAttribute('aria-hidden',String(closingScreen.inert));
     }
-    backdrop.style.setProperty('--wash-weight',wash);
     chapters.forEach(({el}, i) => {
       const distance=position-i;
       let alpha=1-smooth((Math.abs(distance)-.12)/.46);
@@ -118,10 +127,11 @@
       }
       protection=Number(chapter.el.style.opacity);
     }
-    window.particleScene?.set(lerp(a.cloud,b.cloud,mix),a.flow,b.flow,mix,flowWeight,sky,closing,maskRects,protection);
+    window.particleScene?.set(lerp(a.cloud,b.cloud,mix),a.flow,b.flow,mix,flowWeight,sky,closing,maskRects,protection,a.key,b.key);
     if(active!==index) {
       active=index;
       stage.dataset.chapter=keys[index];
+      returnHome.hidden=index===0;
       chapters.forEach(({el},i)=>{
         el.inert=i!==index;
         el.setAttribute('aria-hidden',String(el.inert));
@@ -163,7 +173,7 @@
   }
   function jump(key,instant=false){goToStop(keys.indexOf(key),instant);}
   function jumpToHash(instant=false) {
-    const hash=location.hash.slice(1);
+    const hash=location.hash.slice(1)||'opening';
     if(hash==='intro') {
       history.replaceState(history.state,'','#industries');
       jump('industries',instant);
@@ -247,13 +257,36 @@
       jump(key);
     });
   }
+  if (pendingEntry === 'opening') window.scrollTo({top:0,behavior:'instant'});
   measureEnding();
   const endingResize=new ResizeObserver(measureEnding);
   for(const el of [journey,stage,backdrop,...maskedChapters.flatMap(chapter=>Array.from(chapter.textAreas))])endingResize.observe(el);
   window.addEventListener('resize',measureEnding);
   document.fonts.ready.then(measureEnding);
-  update();
-  if(location.hash) requestAnimationFrame(()=>jumpToHash(true));
+  function showEntry(chapter) {
+    const index = chapter === 'closing' ? stops.length - 1 : keys.indexOf(chapter);
+    if (index > 0) goToStop(index,true);
+    else {
+      cancelAnimationFrame(turnFrame);
+      turnFrame = 0;
+      turnTarget = null;
+      clearTimeout(settleTimer);
+      window.scrollTo({top:0,behavior:'instant'});
+    }
+    cancelAnimationFrame(updateFrame);
+    update();
+  }
+  // The browser can display its cached frame before dispatching pageshow.
+  function resetCachedPage(event) {
+    if (!event.persisted) return;
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    showEntry('opening');
+  }
+  window.addEventListener('pagehide', resetCachedPage);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) window.clearEntryLocation();
+    resetCachedPage(event);
+  });
 
   const shots=[
     [siteCopy('新品亮相', "Product reveal"),siteCopy('产品近景', "Product close-up"),siteCopy('从石台上的瓶身开始，用窄侧光带出磨砂玻璃的轮廓。', "Open on the jar on a stone plinth. A narrow beam of side light traces the outline of the frosted glass."),siteCopy('侧光下的磨砂玻璃面霜瓶', "A frosted glass cream jar lit from the side"),'00:00 — 00:03'],
@@ -356,11 +389,4 @@
     const a=document.createElement('a');a.href=url;a.download=siteCopy('一画-拍摄提纲.txt', "CNoneon-shot-outline.txt");document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   };
-  // Preserve earlier shared links that opened the brief at the final example.
-  const entry = new URL(location.href);
-  if (entry.searchParams.get('brief') === '1') {
-    entry.searchParams.delete('brief');
-    history.replaceState(history.state, '', entry);
-    requestAnimationFrame(() => document.querySelector('.brief-invite [data-open-brief]').click());
-  }
 })();
