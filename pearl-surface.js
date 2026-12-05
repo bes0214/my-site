@@ -63,6 +63,7 @@ window.createPearlSurface = function(gl, shader, photograph, grain, matte, table
       uniform sampler2D pearls,letters,nearBeads,farBeads;
       uniform float opacity;
       uniform vec2 grainOffset;
+      ${openingArcFill.shader}
       void main(){
         // Lighting and width belong to this bend. Grain alone travels, on a
         // seamless tile in physical coordinates shared by the entire loop.
@@ -78,7 +79,7 @@ window.createPearlSurface = function(gl, shader, photograph, grain, matte, table
         float width=mix(.56,.94,smoothstep(17.,32.,surfaceRadius));
         float core=1.-smoothstep(width*.48,width,abs(acrossTube));
         float alpha=base.a*core*fold.y*(1.-type.a*(1.-type.r*smoothstep(.47,.53,fold.x)))*opacity;
-        gl_FragColor=vec4(color,alpha);
+        gl_FragColor=vec4(lightUpperArc(color,art,0.),alpha);
       }
 `);
     const program=gl.createProgram();

@@ -98,6 +98,50 @@ const studioPearls=(()=>{
   return {shader,atlas:atlasFor,pigmentPosition,pigmentAt,lightShift,lightProfile};
 })();
 
+// A soft fill across the two upper bends lifts their shaded side while the
+// original studio light continues to model each bead and travel around the loop.
+const openingArcFill=(()=>{
+  const lilac=[.39,.33,.53],ice=[.24,.54,.64];
+  const glColor=rgb=>'vec3('+rgb.map(v=>v.toFixed(2)).join(',')+')';
+  const shader=`
+    vec3 lightUpperArc(vec3 bead,vec2 art,float depth) {
+      float arc=smoothstep(.145,.235,art.x)*(1.-smoothstep(.675,.767,art.x))*
+                (1.-smoothstep(.435,.545,art.y));
+      float pigment=smoothstep(-.6,.65,(art.x-.51)*3.+(art.y-.48)*1.12+
+                               .16*sin(art.x*15.+art.y*7.)+.15*depth);
+      vec3 fill=mix(${glColor(lilac)},${glColor(ice)},smoothstep(0.,.48,pigment));
+      return bead+(1.-clamp(bead,0.,1.))*arc*fill;
+    }`;
+  function smooth(a,b,x){
+    const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
+    return t*t*(3-2*t);
+  }
+  function weight(x,y){
+    return smooth(.145,.235,x)*(1-smooth(.675,.767,x))*(1-smooth(.435,.545,y));
+  }
+  function gains(hue){
+    const t=smooth(0,.48,hue);
+    return lilac.map((v,i)=>v+(ice[i]-v)*t);
+  }
+  // Bake the fill into a second bead atlas once. Both atlases retain white
+  // glints and use the same alpha contour and shading around each sphere.
+  function litAtlas(source,cell,hues,variants){
+    const result=document.createElement('canvas');
+    result.width=source.width;result.height=source.height;
+    const ctx=result.getContext('2d');ctx.drawImage(source,0,0);
+    const image=ctx.getImageData(0,0,result.width,result.height),data=image.data;
+    const rowLength=result.width*4*cell*variants;
+    for(let hue=0;hue<hues;hue++){
+      const gain=gains(hue/(hues-1)),end=rowLength*(hue+1);
+      for(let i=rowLength*hue;i<end;i+=4)if(data[i+3]){
+        for(let k=0;k<3;k++)data[i+k]+=(255-data[i+k])*gain[k];
+      }
+    }
+    ctx.putImageData(image,0,0);return result;
+  }
+  return {shader,weight,gains,litAtlas};
+})();
+
 // The guide is in the original artwork's pixel coordinates. Each station gives the
 // centre of the tube, its radius and whether it passes in front of the wordmark.
 window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, grain, compact, onLightProfile) {
@@ -275,6 +319,7 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
       uniform float opacity;
       varying vec4 material;varying vec3 glass;varying vec2 artCenter,spriteUV;varying float front,coverage;
       ${studioPearls.shader}
+      ${openingArcFill.shader}
       void main(){
         vec2 xy=gl_PointCoord*2.-1.;
         float r=dot(xy,xy);
@@ -282,7 +327,8 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
         vec4 type=texture2D(letters,artCenter+(gl_PointCoord-.5)*spriteUV);
         float alpha=(1.-smoothstep(.55+.24*material.z,1.,r))*(1.-type.a*(1.-type.r*front))*coverage*opacity;
         if(alpha<.018)discard;
-        gl_FragColor=vec4(studioPearl(xy,r,glass,material,artCenter),alpha);
+        vec3 pearl=studioPearl(xy,r,glass,material,artCenter);
+        gl_FragColor=vec4(lightUpperArc(pearl,artCenter,material.w),alpha);
       }`);
     const program=gl.createProgram();gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -333,6 +379,7 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
   const brushes=layers.map(c=>c.getContext('2d'));
   const {atlas,cell,hues,tones,variants}=studioPearls.atlas(compact);
   const {pigmentPosition,pigmentAt}=studioPearls;
+  const litAtlas=openingArcFill.litAtlas(atlas,cell,hues,variants);
   // Tint the diffuse underlayer once in the same arc coordinates as its moving grain.
   function tintedPearls(){
     const diffuse=document.createElement('canvas');diffuse.width=2048;diffuse.height=160;
@@ -349,10 +396,15 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
       while(station<steps-1 && distance>=arc[station+1])station++;
       const q=route[station],next=route[(station+1)%steps];
       const f=(distance-arc[station])/(arc[station+1]-arc[station]);
-      const pigment=pigmentAt(pigmentPosition((q[0]+(next[0]-q[0])*f)/W,(q[1]+(next[1]-q[1])*f)/H,0));
+      const u=(q[0]+(next[0]-q[0])*f)/W,v=(q[1]+(next[1]-q[1])*f)/H;
+      const hue=pigmentPosition(u,v,0),pigment=pigmentAt(hue);
+      const fill=openingArcFill.weight(u,v),gain=openingArcFill.gains(hue);
       for(let y=0;y<diffuse.height;y++){
         const at=4*(y*diffuse.width+x),v=(.23*map.data[at]+.58*map.data[at+1]+.19*map.data[at+2])/255;
-        for(let k=0;k<3;k++)map.data[at+k]=pigment[k]*(.55+1.3*v);
+        for(let k=0;k<3;k++){
+          const color=pigment[k]*(.55+1.3*v);
+          map.data[at+k]=color+Math.max(0,255-color)*fill*gain[k];
+        }
       }
     }
     surfaceBrush.putImageData(map,0,0);return diffuse;
@@ -398,8 +450,14 @@ window.createOpeningVolume = function(gl, ctx, shader, title, light, pearls, gra
       const variant=Math.max(0,Math.min(variants-1,Math.round((seeds[a+5]+.42*(facing-.5))*(variants-1))));
       const size=seeds[a+4]*(.42+.58*Math.min(1,Math.max(0,(lerp(4)-12)/20)))*(1.52+.43*depth),brush=brushes[Number(lerp(5)+.12*depth>.5)];
       brush.globalAlpha=visible;
-      const hue=Math.round(pigmentPosition(bx/W,by/H,depth)*(hues-1));
-      brush.drawImage(atlas,tone*cell,(hue*variants+variant)*cell,cell,cell,bx-size/2,by-size/2,size,size);
+      const uArt=bx/W,vArt=by/H,fill=openingArcFill.weight(uArt,vArt);
+      const hue=Math.round(pigmentPosition(uArt,vArt,depth)*(hues-1));
+      const atlasX=tone*cell,atlasY=(hue*variants+variant)*cell,left=bx-size/2,top=by-size/2;
+      brush.drawImage(fill===1?litAtlas:atlas,atlasX,atlasY,cell,cell,left,top,size,size);
+      if(fill>0 && fill<1){
+        brush.globalAlpha=visible*fill;
+        brush.drawImage(litAtlas,atlasX,atlasY,cell,cell,left,top,size,size);
+      }
     }
     brushes[0].globalAlpha=1;brushes[0].globalCompositeOperation='destination-out';brushes[0].drawImage(title,0,0,W,H);
     brushes[0].globalCompositeOperation='source-over';

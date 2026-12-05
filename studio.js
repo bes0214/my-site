@@ -26,19 +26,34 @@
   const returnHome=document.getElementById('return-home');
   const closingActions=closingScreen.querySelector('.closing-actions');
   const main=document.querySelector('main');
+  const touchPaging=matchMedia('(pointer:coarse)');
+  const snapTrack=document.createElement('div');
+  snapTrack.className='chapter-snap-track';
+  snapTrack.setAttribute('aria-hidden','true');
+  for(let index=0;index<=chapters.length;index++){
+    const marker=document.createElement('span');
+    marker.style.top='calc(var(--chapter-step) * '+index+')';
+    snapTrack.append(marker);
+  }
   let active=-1,updateFrame=0,range=1,journeyTop=0,closingSpan=1,viewHeight=1;
+  let measuredWidth=0, settledStop=0;
   let stops=[],turnFrame=0,settleTimer,gestureTimer;
   let lastWheel=-Infinity,wheelDirection=0,wheelTravel=0,wheelCommitted=false;
   let reverseTravel=0,tailMinimum=Infinity,previousDelta=0,committedAt=-Infinity,turnTarget=null;
-  let touch=null;
   let pendingEntry = window.entryChapter;
   function measureEnding(){
-    const travel = journey.offsetHeight-stage.offsetHeight;
+    const view=backdrop.getBoundingClientRect();
+    // Safari and Chrome can dispatch resize before viewport units have been laid out.
+    if(touchPaging.matches && Math.abs(view.width-innerWidth)>1)return;
+    const travel=journey.getBoundingClientRect().height-stage.getBoundingClientRect().height;
     // WebKit can run deferred scripts before applying the linked styles on a cold load.
     if (travel <= 0 || getComputedStyle(backdrop).position !== 'fixed') return;
+    const step=travel/last;
+    const reanchor=touchPaging.matches && stops.length &&
+      (measuredWidth!==innerWidth || Math.abs(range/last-step)>1);
+    measuredWidth=innerWidth;
     range=travel;
     journeyTop=journey.getBoundingClientRect().top+scrollY;
-    const view=backdrop.getBoundingClientRect();
     viewHeight=view.height;
     for(const chapter of maskedChapters){
       const frame=chapter.el.getBoundingClientRect();
@@ -49,12 +64,14 @@
                           (r.right-frame.left)/view.width,(r.bottom-frame.top)/view.height],4*i);
       });
     }
-    const step=range/last;
     stops=chapters.map((_,i)=>journeyTop+i*step);
     const scroller=document.scrollingElement;
     const end=Math.min(stops[last]+step,scroller.scrollHeight-scroller.clientHeight);
     closingSpan=Math.max(1,end-stops[last]);
     stops.push(end);
+    // Install only positioned targets. WebKit otherwise remembers an arbitrary
+    // marker while all of them are still at zero and jumps when they separate.
+    if(!snapTrack.isConnected)main.append(snapTrack);
     if (pendingEntry) {
       const chapter = pendingEntry;
       pendingEntry = null;
@@ -62,6 +79,11 @@
       if (chapter !== 'opening' && (keys.includes(chapter) || chapter === 'closing')) {
         history.replaceState(history.state,'','#' + chapter);
       }
+    } else if(reanchor) {
+      // Scroll offsets from the old orientation belong to a different chapter scale.
+      goToStop(settledStop,true);
+      cancelAnimationFrame(updateFrame);
+      update();
     } else {
       schedule();
     }
@@ -69,20 +91,29 @@
 
   function update() {
     updateFrame = 0;
-    if (!stops.length) return;
+    if (!stops.length || (touchPaging.matches && measuredWidth!==innerWidth)) return;
     const y=window.scrollY;
-    const position = clamp((y-journeyTop)/range)*last;
+    const rawPosition=clamp((y-journeyTop)/range)*last;
+    const index=Math.round(rawPosition);
+    const onStop=Math.abs(y-stops[index])<=1;
+    const position=onStop?index:rawPosition;
     const first = Math.min(Math.floor(position),last-1);
     const a = chapters[first], b = chapters[first+1];
     const mix = smooth(position-first);
-    const index = Math.round(position);
     const lowerPage = clamp(position-(last-1));
     const leave = smooth(lowerPage/.50), enter = smooth((lowerPage-.17)/.76);
     const flowWeight = Math.round(lerp(Number(!!a.flow),Number(!!b.flow),mix)*10000)/10000;
     const sky = lerp(a.sky,b.sky,mix);
 
     stage.classList.toggle('reel-ready',Math.abs(position-screening)<.12 && !turnFrame && performance.now()-lastWheel>180);
-    const closing=clamp((y-stops[last])/closingSpan);
+    const end=stops[last+1];
+    const closing=y<=stops[last]+1?0:y>=end-1?1:clamp((y-stops[last])/closingSpan);
+    // A native re-snap can precede ResizeObserver by a frame. Do not save a
+    // new chapter using scroll coordinates from the other screen size.
+    if(!touchPaging.matches || Math.abs(viewHeight-innerHeight)<=1){
+      if(closing===1)settledStop=last+1;
+      else if(onStop)settledStop=index;
+    }
     const atClosing=closing>=.55;
     if(document.documentElement.classList.contains('at-closing')!==atClosing){
       document.documentElement.classList.toggle('at-closing',atClosing);
@@ -151,8 +182,9 @@
     const from=scrollY,start=performance.now();
     const closing=index===stops.length-1;
     const target=()=>stops[closing?stops.length-1:Math.min(index,stops.length-1)];
-    if(instant || reduced.matches || Math.abs(target()-from)<2){
-      window.scrollTo({top:target(),behavior:'instant'});schedule();return;
+    const immediate=instant || reduced.matches || Math.abs(target()-from)<2;
+    if(immediate || touchPaging.matches){
+      window.scrollTo({top:target(),behavior:immediate?'instant':'smooth'});schedule();return;
     }
     turnTarget=index;
     const duration=Math.min(530,260+175*Math.sqrt(Math.abs(target()-from)/Math.max(viewHeight,1)));
@@ -216,19 +248,6 @@
     const next=base+direction;
     if(next>=0 && next<stops.length)goToStop(next);
   },{passive:false});
-  window.addEventListener('touchstart',event=>{
-    touch=event.touches.length===1 && !localControl(event.target)
-      ? {x:event.touches[0].clientX,y:event.touches[0].clientY,turned:false}:null;
-  },{passive:true});
-  window.addEventListener('touchmove',event=>{
-    if(!touch || event.touches.length!==1)return;
-    const dx=touch.x-event.touches[0].clientX,dy=touch.y-event.touches[0].clientY;
-    if(!touch.turned && Math.abs(dx)>Math.abs(dy))return;
-    if(event.cancelable)event.preventDefault();
-    if(!touch.turned && Math.abs(dy)>=24){touch.turned=true;stepPage(Math.sign(dy));}
-  },{passive:false});
-  window.addEventListener('touchend',()=>{touch=null;},{passive:true});
-  window.addEventListener('touchcancel',()=>{touch=null;},{passive:true});
   window.addEventListener('keydown',event=>{
     if(event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
        event.target.closest?.('dialog,input,textarea,select,[contenteditable="true"]'))return;
@@ -237,10 +256,12 @@
     const up=event.key==='PageUp' || event.key==='ArrowUp' || (event.key===' '&&event.shiftKey);
     if(down||up){event.preventDefault();if(!event.repeat)stepPage(down?1:-1);}
   });
-  // Native scrollbar, keyboard and restored scroll positions also settle on a fully visible page.
+  // Touch scrolling and its release animation share the browser's native snap targets.
   window.addEventListener('scroll',()=>{
     if(turnFrame)return;
-    schedule();clearTimeout(settleTimer);
+    schedule();
+    if(touchPaging.matches)return;
+    clearTimeout(settleTimer);
     settleTimer=setTimeout(()=>{
       const index=nearestStop();
       if(Math.abs(stops[index]-scrollY)>2)goToStop(index);

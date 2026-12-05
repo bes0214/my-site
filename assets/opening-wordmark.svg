@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1586" height="676" viewBox="0 0 1586 676">
+  <defs>
+    <path id="n" d="M0 600V400Q0 395 5 395H40Q44 395 46 400L83 494V400Q83 395 88 395H126Q131 395 131 400V597Q131 601 126 601H89Q86 601 84 597L47 503V597Q47 601 42 601H5Q0 601 0 597Z"/>
+    <path id="o" fill-rule="evenodd" d="M62 392C99 392 124 419 124 459V538C124 580 99 604 62 604C25 604 0 580 0 538V459C0 419 25 392 62 392ZM62 435C51 435 46 445 46 459V537C46 552 51 562 62 562C73 562 78 552 78 537V459C78 445 73 435 62 435Z"/>
+    <g id="letters" transform="translate(0.45 -126.25)">
+      <path d="M182 458Q182 462 178 462H142Q137 462 137 457C137 441 133 434 122 434C111 434 106 444 106 459V537C106 552 111 562 122 562C133 562 137 554 137 538Q137 533 142 533H178Q183 533 183 538C183 580 160 604 122 604C85 604 61 579 61 538V458C61 418 86 392 122 392C159 392 182 419 182 458Z"/>
+      <use href="#n" x="188"/><use href="#o" x="325"/><use href="#n" x="452"/>
+      <path d="M593 395H687Q691 395 691 400V435Q691 439 687 439H635V474H676Q681 474 681 478V512Q681 516 676 516H635V558H688Q692 558 692 562V597Q692 601 688 601H593Q588 601 588 596V400Q588 395 593 395Z"/>
+      <use href="#o" x="696"/><use href="#n" x="822"/>
+      <circle cx="1025" cy="491" r="14"/>
+      <rect x="1091" y="477" width="221" height="26" rx="2.5"/>
+      <rect x="1325" y="394" width="205" height="24" rx="2.5"/>
+      <path fill-rule="evenodd" d="M1371 435H1483Q1486 435 1486 438V546Q1486 549 1483 549H1371Q1368 549 1368 546V438Q1368 435 1371 435ZM1393 458V480H1415V458ZM1438 458V480H1461V458ZM1393 502V525H1415V502ZM1438 502V525H1461V502Z"/>
+      <path d="M1331 454H1353Q1355 454 1355 457V565H1497V456Q1497 454 1500 454H1523Q1525 454 1525 457V597Q1525 600 1522 600H1500Q1497 600 1497 597V590H1331Q1328 590 1328 587V457Q1328 454 1331 454Z"/>
+    </g>
+  </defs>
+  <!-- Four small steps define the lower-right edge in the original artwork coordinates. -->
+  <use href="#letters" transform="translate(2.5 3.5)" fill="#719da5"/>
+  <use href="#letters" transform="translate(2.5 2.5)" fill="#94b2b8"/>
+  <use href="#letters" transform="translate(1.25 2.5)" fill="#b3c9cd"/>
+  <use href="#letters" transform="translate(1.25 1.25)" fill="#d4e2e4"/>
+  <use href="#letters" fill="#fff"/>
+</svg>

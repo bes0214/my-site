@@ -45,10 +45,19 @@
     [-.65,.16,.095,-.36],[-.39,.23,.21,.38],[-.08,.28,.12,-.24],[.27,.15,.19,.22],
     [-.61,.44,.14,-.22],[-.24,.51,.09,-.46],[.10,.48,.15,.04],[.52,.37,.08,-.60]
   ];
+  // Phone centers use the available canvas, leaving gaps around the shot notes and photos.
+  // The coordinates are along the short and long axes, so rotation preserves the composition.
+  const phoneCubeCenters=[
+    [.08,.065],[.52,.044],[.72,.142],[.91,.235],
+    [.12,.307],[.27,.159],[.63,.328],[.97,.434],
+    [.035,.512],[.28,.618],[.54,.705],[.84,.675],
+    [.10,.812],[.36,.942],[.64,.865],[.95,.875]
+  ];
   // Allocate more grains to the larger faces so foreground cubes read as solid forms.
   const cubeSlots=cubes.flatMap((cube,i)=>Array(Math.max(1,Math.round(600*cube[2]**2))).fill(i));
+  const cubeFor=v=>cubeSlots[Math.min(cubeSlots.length-1,Math.floor(v*cubeSlots.length))];
   function tracks(u,v,w,loose) {
-    const index = cubeSlots[Math.min(cubeSlots.length-1,Math.floor(v*cubeSlots.length))];
+    const index = cubeFor(v);
     const [cx,cy,edge,depth] = cubes[index];
     const face = Math.min(2,Math.floor(w*3));
     // Sample equal squares on the top, left and right of a cube before projecting.
@@ -97,8 +106,11 @@
   let shapeFrom='fan',shapeTo='fan',shapeMix=0,flowWeight=0,sky=1;
   let smokeWeight=0,filamentWeight=0,cellWeight=0,frameWeight=0;
   let buttonDirty=true;
-  let closing=0,buttonX=.5,buttonY=.5,buttonHalfHeight=.025,headingBottom=0;
-  const count = compact.matches ? 23800 : 52500;
+  let closing=0,buttonX=.5,buttonY=.5,buttonHalfHeight=.025,headingBottom=0,streamWidth=.29;
+  const desktopCount=52500;
+  const count = phoneArt.matches ? 23800 : desktopCount;
+  // Fewer submitted vertices on a landscape phone cover the same projected surface area.
+  const landscapePointScale=Math.sqrt(desktopCount/count);
   const field = new Float32Array(count * 15);
   function strip(u,v) {
     const turn = u*2.25*Math.PI-.7;
@@ -171,9 +183,11 @@
     }
     shapePoints[name]=points;
   }
-  // Fit the camera sculpture into its empty grid column (below the copy on phones).
-  // Reproject the cached coordinates only when the layout changes.
+  // Keep cube faces square in screen pixels. Only their centers spread across the phone.
   const cellModel = shapePoints.tracking;
+  const cubeOwners=Uint8Array.from({length:count},(_,i)=>cubeFor(field[i*15+9]/3.6+.5));
+  const phoneOffsets=new Float32Array(cubes.length*2);
+  const header=document.querySelector('.mast');
   shapePoints.tracking = new Float32Array(cellModel.length);
   const cellSlot = document.querySelector('.camera-sculpture');
   const cameraPage = cellSlot.closest('.camera');
@@ -181,16 +195,25 @@
   function fitCells() {
     const page = cameraPage.getBoundingClientRect(), slot = cellSlot.getBoundingClientRect();
     if (!page.width || !page.height) return;
-    const size = page.width <= 680
-      ? Math.min(slot.width*1.35,slot.height*1.38)
-      : Math.min(page.width*.54,page.height*.79);
+    const fullScreen=phoneArt.matches;
+    const size = fullScreen ? .89*Math.min(page.width,page.height) : Math.min(page.width*.54,page.height*.79);
     const sx = size/page.width, sy = size/page.height;
     const x = (slot.left-page.left+(slot.width-size)/2)/page.width;
     const y = (slot.top-page.top+(slot.height-size)/2)/page.height;
+    if(fullScreen){
+      const portrait=page.height>=page.width;
+      const top=(header.offsetHeight+3)/page.height;
+      phoneCubeCenters.forEach(([short,long],index)=>{
+        const cx=portrait?short:long,cy=portrait?long:short;
+        phoneOffsets[index*2]=cx-sx*(.5+cubes[index][0]);
+        phoneOffsets[index*2+1]=top+cy*(.98-top)-sy*(.5+cubes[index][1]);
+      });
+    }
     const points = shapePoints.tracking;
     for (let i=0; i<points.length; i+=4) {
-      points[i] = x + sx*cellModel[i];
-      points[i+1] = y + sy*cellModel[i+1];
+      const offset=cubeOwners[i/4]*2;
+      points[i] = (fullScreen?phoneOffsets[offset]:x) + sx*cellModel[i];
+      points[i+1] = (fullScreen?phoneOffsets[offset+1]:y) + sy*cellModel[i+1];
       points[i+2] = cellModel[i+2];
       const code = cellModel[i+3];
       const dx = (Math.floor(code/4096)-2048)*deltaUnit*sx;
@@ -218,7 +241,7 @@
   const brush = {x:0,y:0,dx:0,dy:0,startX:0,startY:0,held:false};
   let progress=0, pointerX=0,pointerY=0, px=0,py=0, clock=0, previous=0, request=0, paused=reduced.matches;
   let firstArtworkPainted=false;
-  let paint, openingImage, openingPlane, drawVolume, uploadSamples;
+  let paint, drawVolume, uploadSamples;
   let contextLost=false,decodedArtwork;
   const brandColors=new Uint8Array(count*3);
 
@@ -228,7 +251,6 @@
   let paletteWeight=0;
   const baseBlue=[11,110,195];
   for(let i=0;i<count;i++)brandColors.set(baseBlue,i*3);
-  const openingWidth=aspect=>Math.min(1,1.90/aspect);
   function smoothRange(start,end,value){
     const t=Math.max(0,Math.min(1,(value-start)/(end-start)));
     return t*t*(3-2*t);
@@ -243,7 +265,7 @@
     buttonDirty=true;viewWidth=entry.contentRect.width;viewHeight=entry.contentRect.height;invalidate();
   }).observe(canvas);
   let renderScale=1,frameWindow=0,frameSamples=0,lastQualityDrop=0;
-  function initializeWebGL(plateCanvas,plateContext) {
+  function initializeWebGL() {
     const vs=`
       precision highp float;
       attribute vec3 aFirst,aSecond,aThird,aScatter,aSeed,aBrandColor;
@@ -252,7 +274,7 @@
       uniform vec4 uBrush;
       attribute vec4 aShapeFrom,aShapeTo;
       uniform float uShapeMix,uFlow,uClosing;
-      uniform vec3 uButton;
+      uniform vec4 uButton;
       uniform float uHeadingBottom;
       uniform vec4 uMaterial;
       uniform sampler2D uStudioLight;
@@ -351,9 +373,11 @@
           vec2 pos=form.xy+delta*(phase-.5);
           vec2 shortSide=vec2(min(1.,1./uAspect),min(1.,uAspect));
           pos+=shortSide*form.z*(vec2(.007*breath,.004*cos(uTime*.11))+uPointer*vec2(.035,.027));
-          vec2 away=pos-(uPointer*.5+.5);
-          float local=exp(-19.*dot(away*vec2(uAspect,1.),away*vec2(uAspect,1.)));
-          pos+=away*local*.28*length(uPointer);
+          if(dot(uPointer,uPointer)>0.){
+            vec2 away=pos-(uPointer*.5+.5);
+            float local=exp(-19.*dot(away*vec2(uAspect,1.),away*vec2(uAspect,1.)));
+            pos+=away*local*.28*length(uPointer);
+          }
           screen=mix(screen,vec2(pos.x*2.-1.,1.-pos.y*2.),uFlow);
           depth=mix(depth,-form.z*.12,uFlow);
           float shellCoverage=1.-smoothstep(.53,.565,rank);
@@ -377,11 +401,12 @@
           gl_PointSize=mix(gl_PointSize,uDensity*beadSize,uFlow);
           opacity=mix(opacity,shellCoverage*flowAlpha*clamp(.9+.1*form.z,.72,1.),uFlow);
           if(uProtect>0.){
-            float visibility=1.;
+            float nearest=.052*.052;
             for(int i=0;i<4;i++){
-              vec2 d=max(max(uClear[i].xy-pos,pos-uClear[i].zw),vec2(0.));
-              visibility=min(visibility,smoothstep(0.,.052,length(d*vec2(uAspect,1.))));
+              vec2 d=max(max(uClear[i].xy-pos,pos-uClear[i].zw),vec2(0.))*vec2(uAspect,1.);
+              nearest=min(nearest,dot(d,d));
             }
+            float visibility=smoothstep(0.,.052,sqrt(nearest));
             opacity*=mix(1.,.13+.87*visibility,uProtect*uFlow);
           }
           color*=1.+.075*uFlow*form.z;
@@ -400,9 +425,9 @@
           float tail=pow(1.-travel,1.55);
           float reach=smoothstep(.78,.95,aSeed.z);
           float side=clamp((.5-uButton.x)*5.,-1.,1.);
-          vec2 offset=vec2(side*.29*tail,-.16*tail-.065*sin(tail*3.14159));
-          offset+=vec2(aScatter.x*.009,aScatter.z*.014)*tail;
-          if(uCompact>.5)offset.y*=clamp((uButton.y-uHeadingBottom)/.24,0.,1.);
+          vec2 offset=vec2(side*uButton.w*tail,-.16*tail-.065*sin(tail*3.14159));
+          offset+=vec2(aScatter.x*(uHeadingBottom!=0.?side:1.)*.009,aScatter.z*.014)*tail;
+          if(uHeadingBottom>0.)offset.y*=clamp((uButton.y-uHeadingBottom)/.24,0.,1.);
           vec2 dest=uButton.xy+offset*reach;
           // A tilted aperture gathers the field before it folds down to the invitation.
           float gather=smoothstep(0.,.48,uClosing)*(1.-uReduced);
@@ -415,7 +440,7 @@
           screen=mix(screen,vec2(dest.x*2.-1.,1.-dest.y*2.),fold);
           // As the invitation appears, absorb the stream inside the actual pill.
           float posY=.5-.5*screen.y;
-          if(uCompact>.5 && uClosing>.35)opacity*=smoothstep(uHeadingBottom,uHeadingBottom+.018,posY);
+          if(uHeadingBottom>0. && uClosing>.35)opacity*=smoothstep(uHeadingBottom,uHeadingBottom+.018,posY);
           float arrival=(posY-uButton.y)/uButton.z;
           opacity*=1.-smoothstep(.40,.64,uClosing)*smoothstep(-.45,.35,arrival);
           opacity*=1.-uClosing*(1.-smoothstep(0.,.14,travel));
@@ -473,10 +498,9 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,255]));
-    uploadSamples=(pixels,title,light,pearls,grain)=>{
+    uploadSamples=(title,light,pearls,grain)=>{
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,field,gl.STATIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.bufferData(gl.ARRAY_BUFFER,brandColors,gl.STATIC_DRAW);
-      openingPlane=window.createOpeningPlane(gl,shader,openingImage,pixels);
       drawVolume=window.createOpeningVolume(gl,null,shader,title,light,pearls,grain,phoneArt.matches,profile=>{
         gl.bindTexture(gl.TEXTURE_2D,studioLightTexture);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,profile.width,profile.height,0,gl.RGBA,gl.UNSIGNED_BYTE,profile.pixels);
@@ -497,7 +521,7 @@
     const flowing=visibleIndices(rank=>rank<=.566);
     const finalPage=visibleIndices(rank=>rank<=finalDensity+.036);
     const atButton=visibleIndices((rank,shine)=>rank<=finalDensity+.036 && shine>=.779);
-    let boundFrom,boundTo,plateViewWidth=0,plateViewHeight=0,plateDpr=0;
+    let boundFrom,boundTo;
     function resizeBuffer(w,h){
       if(canvas.width===w && canvas.height===h)return;
       canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);
@@ -510,26 +534,11 @@
       const density=(atOpening && phoneArt.matches?Math.min(fullDensity,1.5):fullDensity)*renderScale;
       const w=Math.round(viewWidth*density),h=Math.round(viewHeight*density);
       const state=progress;
-      const cachedPlate=!!(atOpening && openingPlane && plateContext);
-      if(plateCanvas.hidden===cachedPlate)plateCanvas.hidden=!cachedPlate;
-      if(cachedPlate && (viewWidth!==plateViewWidth || viewHeight!==plateViewHeight || devicePixelRatio!==plateDpr)){
-        // Render type at its original resolution once; only the animated layer is downsampled.
-        const plateDensity=phoneArt.matches?fullDensity:density;
-        plateCanvas.width=Math.round(viewWidth*plateDensity);plateCanvas.height=Math.round(viewHeight*plateDensity);
-        resizeBuffer(plateCanvas.width,plateCanvas.height);
-        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-        openingPlane(plateCanvas.width/plateCanvas.height,1,1);
-        plateContext.drawImage(canvas,0,0);
-        plateViewWidth=viewWidth;plateViewHeight=viewHeight;plateDpr=devicePixelRatio;
-      }
       resizeBuffer(w,h);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      if(cachedPlate){
-        drawVolume(w,h,clock,1,px,py);boundFrom=null;
-      }else if(openingPlane && sky>0){
-        const plate=plateOpacity(state);
-        openingPlane(w/h,sky,plate);
-        if(plate>0)drawVolume(w,h,clock,sky*plate,px,py);
+      const volumeOpacity=sky*plateOpacity(state);
+      if(drawVolume && volumeOpacity>0){
+        drawVolume(w,h,clock,volumeOpacity,px,py);
         boundFrom=null;
       }
       if(state<=.06 && flowWeight===0)return;
@@ -537,17 +546,21 @@
         bindCloud();boundFrom=shapeFrom;boundTo=shapeTo;
       }
       gl.uniform1f(uniform.Progress,state);gl.uniform1f(uniform.Time,clock);gl.uniform1f(uniform.Aspect,w/h);
-      gl.uniform1f(uniform.Density,density);gl.uniform1f(uniform.Compact,+compact.matches);gl.uniform1f(uniform.Reduced,+(paused||reduced.matches));
+      const pointScale=compact.matches?1:landscapePointScale;
+      gl.uniform1f(uniform.Density,density*pointScale);gl.uniform1f(uniform.Compact,+compact.matches);gl.uniform1f(uniform.Reduced,+(paused||reduced.matches));
       gl.uniform4fv(uniform['Clear[0]'],clearAreas);gl.uniform1f(uniform.Protect,protection);
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,studioLightTexture);gl.uniform1i(uniform.StudioLight,0);
       gl.uniform1f(uniform.LightShift,studioPearls.lightShift(clock));gl.uniform1f(uniform.PaletteWeight,paletteWeight);
       gl.uniform4f(uniform.GradientRange,...gradients[shapeFrom],...gradients[shapeTo]);
       gl.uniform4f(uniform.Material,smokeWeight,filamentWeight,cellWeight,frameWeight);
       gl.uniform1f(uniform.Flow,flowWeight);gl.uniform1f(uniform.ShapeMix,shapeMix);
-      gl.uniform1f(uniform.HeadingBottom,headingBottom);gl.uniform1f(uniform.Closing,closing);gl.uniform3f(uniform.Button,buttonX,buttonY,buttonHalfHeight);
+      gl.uniform1f(uniform.HeadingBottom,headingBottom);gl.uniform1f(uniform.Closing,closing);gl.uniform4f(uniform.Button,buttonX,buttonY,buttonHalfHeight,streamWidth);
       gl.uniform2f(uniform.Pointer,px,py);
       gl.uniform4f(uniform.Brush,brush.x,brush.y,brush.dx,brush.dy);
-      const subset=flowWeight===1?flowing:state>=3 && flowWeight===0?(closing>=1?atButton:finalPage):null;
+      const baseRank=1-(1-finalDensity)*smoothRange(2,3,state)+.035;
+      let subset=null;
+      if(state>=3 && flowWeight===0)subset=closing>=1?atButton:finalPage;
+      else if(flowWeight===1 || baseRank<=.565)subset=flowing;
       if(subset){
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,subset.buffer);
         gl.drawElements(gl.POINTS,subset.used,gl.UNSIGNED_SHORT,0);
@@ -555,14 +568,9 @@
     };
   }
   if(gl){
-    // Keep the same DOM layers, scene state and decoded artwork across context loss.
-    const plateCanvas=document.createElement('canvas');
-    plateCanvas.setAttribute('aria-hidden','true');
-    plateCanvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none';
-    plateCanvas.hidden=true;canvas.before(plateCanvas);
-    const plateContext=plateCanvas.getContext('2d');
+    // Restore the particle renderer from the decoded artwork after context loss.
     function restoreRenderer(){
-      initializeWebGL(plateCanvas,plateContext);
+      initializeWebGL();
       if(decodedArtwork)uploadSamples(...decodedArtwork);
       contextLost=false;
       invalidate();
@@ -571,10 +579,9 @@
       event.preventDefault();
       contextLost=true;
       stage.classList.add('gpu-offline');
-      plateCanvas.hidden=true;
       cancelAnimationFrame(request);request=0;previous=0;
       uploadCells=null;uploadSamples=null;
-      paint=null;openingPlane=null;drawVolume=null;firstArtworkPainted=false;
+      paint=null;drawVolume=null;firstArtworkPainted=false;
     });
     canvas.addEventListener('webglcontextrestored',restoreRenderer);
     if(!gl.isContextLost())restoreRenderer();
@@ -606,7 +613,7 @@
         paintBead(brush,(i+.5)*spriteSize,spriteSize/2,[r/n,g/n,b/n]);
       }
     }
-    uploadSamples=(_pixels,title,light,pearls,grain)=>{
+    uploadSamples=(title,light,pearls,grain)=>{
       drawVolume=window.createOpeningVolume(null,ctx,null,title,light,pearls,grain,phoneArt.matches,profile=>{lightProfile=profile;});
       pearlSprites=studioPearls.atlas(phoneArt.matches);
       for(let i=0;i<count;i++){
@@ -622,16 +629,9 @@
       const state=progress;
       // Return from the frame to the filmstrip using the same scatter and easing.
       const position=state>2?4-state:state;
-      const plate=plateOpacity(position), fraction=openingWidth(w/h);
-      if(openingImage && plate>0){
-        const iw=w*fraction, ih=iw*openingImage.height/openingImage.width;
-        const left=(w-iw)/2,top=h*.48-ih/2;
-        ctx.globalAlpha=sky*plate;
-        ctx.drawImage(openingImage,left,top,iw,ih);
-        ctx.globalAlpha=1;
-        if(sky*plateOpacity(state)>0)drawVolume(w,h,clock,sky*plateOpacity(state),px,py);
-      }
-      if(plate===1 || !openingImage)return;
+      const plate=plateOpacity(position),volumeOpacity=sky*plateOpacity(state);
+      if(drawVolume && volumeOpacity>0)drawVolume(w,h,clock,volumeOpacity,px,py);
+      if(plate===1 || !drawVolume)return;
       const ci=Math.min(1,Math.floor(position)), f=position-ci, t=f*f*(3-2*f);
       const center=compact.matches?.515:(ci===0?.5+.205*t:.705+.015*t);
       const scale=compact.matches?Math.min(h*.35,w*.40):h*.365;
@@ -642,14 +642,16 @@
       const [fromMin,fromScale]=gradients[shapeFrom],[toMin,toScale]=gradients[shapeTo];
       const shortSide=Math.min(w,h),breath=Math.sin(clock*.13),roll=Math.cos(clock*.11);
       const pointerStrength=Math.hypot(px,py);
+      const brushSpread=3*Math.hypot(brush.dx,brush.dy);
+      const maskRadius=h*.052,maskRadiusSquared=maskRadius*maskRadius;
       const gather=paused?0:smoothRange(0,.48,closing),fold=smoothRange(.38,1,closing);
       const absorption=smoothRange(.40,.64,closing);
-      const streamScale=compact.matches?Math.max(0,Math.min(1,(buttonY-headingBottom)/.24)):1;
+      const streamScale=headingBottom>0?Math.max(0,Math.min(1,(buttonY-headingBottom)/.24)):1;
       const apertureTurn=.08*Math.sin(clock*.12);
       const apertureX=.52+(buttonX-.52)*.24,apertureY=.48+(buttonY-.48)*.24;
       // Keep the software renderer responsive on machines without GPU support.
       const stride=Math.max(3,Math.ceil(count/6000));
-      const softSize=Math.min(1.45,Math.sqrt(stride/3));
+      const softSize=compact.matches?Math.min(1.45,Math.sqrt(stride/3)):1.45;
       const sway=Math.sin(clock*.24)*.14;
       const opening=1-Math.min(1,position/.65),compactView=compact.matches;
       const tubeOpacity=.93*(1-.40*smokeWeight);
@@ -661,6 +663,7 @@
         const s=i*15,a=s+ci*3,b=a+3;
         const rank=field[s+10]/3.6+.5;
         const baseAlpha=rank<density?1-plate:0;
+        if((!baseAlpha || flowWeight===1) && (!flowWeight || rank>=.55))continue;
         const phase=flowWeight>0?(clock*(.19+.08*field[s+13])+13.73*field[s+14]+29.41*field[s+13])%1:0;
         const tubeAlpha=rank<.55 && flowWeight>0?tubeOpacity*smoothRange(0,.12,phase)*(1-smoothRange(.84,1,phase)):0;
         let alpha=baseAlpha*(1-flowWeight)+tubeAlpha*flowWeight;
@@ -678,9 +681,8 @@
         if(brush.dx || brush.dy){
           const dx=drawX/shortSide-brush.x,dy=drawY/shortSide-brush.y;
           const falloff=Math.exp(-(dx*dx+dy*dy)/.039)*shortSide;
-          const spread=3*Math.hypot(brush.dx,brush.dy);
-          drawX+=(brush.dx+spread*dx)*falloff;
-          drawY+=(brush.dy+spread*dy)*falloff;
+          drawX+=(brush.dx+brushSpread*dx)*falloff;
+          drawY+=(brush.dy+brushSpread*dy)*falloff;
         }
         if(flowWeight>0){
           const j=i*4, depth=from[j+2]+(to[j+2]-from[j+2])*shapeMix;
@@ -696,17 +698,22 @@
           const dyCode=(1-shapeMix)*(start%4096)+shapeMix*(end%4096)-2048;
           let x0=(arcX+dxCode*travel)*w+shortSide*depth*(.007*breath+.035*px);
           let y0=(arcY+dyCode*travel)*h+shortSide*depth*(.004*roll+.027*py);
-          const dx=x0-w*(px*.5+.5),dy=y0-h*(py*.5+.5);
-          const local=.28*pointerStrength*Math.exp(-19*(dx*dx+dy*dy)/(h*h));
-          x0+=dx*local;y0+=dy*local;
+          if(pointerStrength){
+            const dx=x0-w*(px*.5+.5),dy=y0-h*(py*.5+.5);
+            const local=.28*pointerStrength*Math.exp(-19*(dx*dx+dy*dy)/(h*h));
+            x0+=dx*local;y0+=dy*local;
+          }
           if(protection>0){
-            let visibility=1;
+            let nearest=maskRadiusSquared;
             for(let k=0;k<16;k+=4){
               const dx=Math.max(0,clearAreas[k]*w-x0,x0-clearAreas[k+2]*w);
               const dy=Math.max(0,clearAreas[k+1]*h-y0,y0-clearAreas[k+3]*h);
-              visibility=Math.min(visibility,smoothRange(0,.052,Math.hypot(dx,dy)/h));
+              nearest=Math.min(nearest,dx*dx+dy*dy);
+              if(nearest===0)break;
             }
-            alpha*=1-.87*(1-visibility)*protection*flowWeight;
+            if(nearest<maskRadiusSquared){
+              alpha*=1-.87*(1-smoothRange(0,maskRadius,Math.sqrt(nearest)))*protection*flowWeight;
+            }
           }
           drawX+=(x0-drawX)*flowWeight;drawY+=(y0-drawY)*flowWeight;
           if(cellWeight){
@@ -732,14 +739,14 @@
           const travel=(field[s+13]+clock*.050)%1,tail=(1-travel)**1.55;
           const r=Math.min(1,Math.max(0,(field[s+14]-.78)/.17)),reach=r*r*(3-2*r);
           const side=Math.max(-1,Math.min(1,(.5-buttonX)*5));
-          const destX=w*(buttonX+(side*.29+field[s+9]*.009)*tail*reach);
+          const destX=w*(buttonX+(side*streamWidth+field[s+9]*(headingBottom!==0?side:1)*.009)*tail*reach);
           const destY=h*(buttonY+(-.16*tail-.065*Math.sin(tail*Math.PI)+field[s+11]*.014*tail)*reach*streamScale);
           const angle=field[s+13]*tau+apertureTurn,radius=1+.065*field[s+11];
           const rx=Math.cos(angle)*radius,ry=Math.sin(angle)*radius;
           drawX+=(w*(apertureX+.42*rx)-drawX)*gather;
           drawY+=(h*(apertureY+.285*ry-.105*rx)-drawY)*gather;
           drawX+=(destX-drawX)*fold;drawY+=(destY-drawY)*fold;
-          if(compact.matches && closing>.35)alpha*=smoothRange(headingBottom,headingBottom+.018,drawY/h);
+          if(headingBottom>0 && closing>.35)alpha*=smoothRange(headingBottom,headingBottom+.018,drawY/h);
           const arrival=(drawY/h-buttonY)/buttonHalfHeight;
           alpha*=1-absorption*smoothRange(-.45,.35,arrival);
           const fadeIn=Math.min(1,travel/.14);alpha*=1-closing*(1-fadeIn*fadeIn*(3-2*fadeIn));
@@ -776,16 +783,15 @@
       ctx.globalAlpha=1;
     };
   }
-  window.loadOpeningArtwork((img,beads,pixels,title,light,pearls,grain)=>{
+  window.loadOpeningArtwork((img,beads,title,light,pearls,grain)=>{
     if(!beads.length)return;
-    openingImage=img;
     for(let i=0;i<count;i++){
       const [x,y,r,g,b]=beads[Math.floor(random()*beads.length)];
       const k=i*15;field[k]=2*(x/img.width-.5);field[k+1]=2*(img.height*.5-y)/img.width;field[k+2]=(random()-.5)*.15;
       brandColors.set([r,g,b],i*3);
     }
-    if(gl)decodedArtwork=[pixels,title,light,pearls,grain];
-    if(uploadSamples && !contextLost)uploadSamples(pixels,title,light,pearls,grain);
+    if(gl)decodedArtwork=[title,light,pearls,grain];
+    if(uploadSamples && !contextLost)uploadSamples(title,light,pearls,grain);
     invalidate();
   });
   function draw(now){
@@ -814,10 +820,18 @@
     if(closing>0 && buttonDirty){
       buttonDirty=false;
       const view=canvas.getBoundingClientRect(),button=closingButton.getBoundingClientRect();
-      headingBottom=(closingHeading.getBoundingClientRect().bottom+12-view.top)/view.height;
+      const heading=closingHeading.getBoundingClientRect();
       buttonX=(button.left+button.width/2-view.left)/view.width;
       buttonY=(button.top+button.height/2-view.top)/view.height;
       buttonHalfHeight=Math.max(1,button.height/2)/view.height;
+      // On a landscape phone the title sits beside the stream; limit its horizontal
+      // reach instead of clipping the particles at the title's bottom edge.
+      headingBottom=phoneArt.matches?-1:0;
+      streamWidth=.29;
+      if(phoneArt.matches){
+        if(button.top>=heading.bottom)headingBottom=(heading.bottom+12-view.top)/view.height;
+        else streamWidth=Math.max(0,Math.min(.29,buttonX-(heading.right+12-view.left)/view.width));
+      }
     }
     paint();
     if(!firstArtworkPainted && drawVolume && viewWidth>0 && viewHeight>0){
@@ -871,11 +885,14 @@
   window.addEventListener('blur',releasePointer);
   document.addEventListener('visibilitychange',()=>{previous=0;if(document.hidden)releasePointer();invalidate();});
   const refreshButton=()=>{buttonDirty=true;invalidate();};
+  window.visualViewport?.addEventListener('resize',refreshButton);
   const inviteResize=new ResizeObserver(refreshButton);
   inviteResize.observe(closingButton);inviteResize.observe(closingHeading);
   closingButton.addEventListener('transitionend',refreshButton);
   window.particleScene={set(value,from,to,mix,weight,skyOpacity,closingProgress,rects,maskWeight,fromKey,toKey){
     paletteWeight=(Number(dyedScenes.has(fromKey))*(1-mix)+Number(dyedScenes.has(toKey))*mix)*(1-smoothRange(0,1,closingProgress));
+    const wordmarkAlpha=skyOpacity*plateOpacity(value);
+    if(wordmarkAlpha!==sky*plateOpacity(progress))canvas.parentElement.style.setProperty('--wordmark-opacity',String(wordmarkAlpha));
     progress=value;flowWeight=weight;sky=skyOpacity;
     shapeFrom=from||to||'fan';shapeTo=to||from||'fan';shapeMix=mix;
     smokeWeight=(1-mix)*Number(shapeFrom==='light')+mix*Number(shapeTo==='light');

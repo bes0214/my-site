@@ -37,14 +37,29 @@ dialog{width:min(530px,calc(100vw - 28px));max-height:90svh;overflow:auto;paddin
 }
 @media(max-height:620px) and (min-width:741px){.scene-text h1,.scene-text h2{font-size:60px;margin:12px 0}.scene-text{top:48%}.actions{margin-top:15px}.mast{height:58px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition-duration:.01ms!important}}
+.chapter-snap-track {display:none}
+@media (pointer:coarse) {
+  html {scroll-snap-type:y mandatory;scroll-padding-top:0;scroll-behavior:auto;overscroll-behavior-y:none}
+  main {touch-action:pan-y pinch-zoom}
+  .chapter-snap-track {display:block;position:absolute;top:0;left:0;width:1px;height:0;pointer-events:none}
+  .chapter-snap-track > span {position:absolute;width:1px;height:1px;scroll-snap-align:start;scroll-snap-stop:always}
+}
 /* The opening image and the live particle field share a single projection. */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-/* Use the same 1586 × 676 projection and centre as the live opening. */
+/* Both layers use the particle camera's 1586 × 676 frame, centered at 48% height. */
+.scene-backdrop::before, .stage::before {
+  content:""; position:absolute; inset:-4% 0 0; pointer-events:none;
+  background-size:min(100%,calc(1.9 * var(--view))) auto;
+  background-position:center;
+  background-repeat:no-repeat;
+}
+.scene-backdrop::before {
+  background-image:url(assets/opening-wordmark.svg);
+  opacity:var(--wordmark-opacity,1);
+}
 .stage::before {
-  content:""; position:absolute; inset:0; pointer-events:none;
-  --opening-width:min(100%,190svh);
-  background:
-    url(assets/opening-poster.webp) center calc(48% - min(.85246vw,1.61967svh)) / var(--opening-width) auto no-repeat var(--studio-blue);
+  background-image:url(assets/opening-poster.webp),url(assets/opening-wordmark.svg);
+  background-color:var(--studio-blue);
   transition:opacity 180ms ease-out,visibility 0s 180ms;
 }
 .stage.art-ready::before { opacity:0; visibility:hidden; }
@@ -206,6 +221,34 @@ html:lang(en) .about-motto p { letter-spacing:-.045em; }
     gap:clamp(70px,15svh,148px);
     padding-block:clamp(72px,16svh,150px) 24px;
   }
+  .closing-screen [data-open-brief] { align-self:flex-end; }
+}
+@media (max-width:740px), (pointer:coarse) and (max-height:540px) {
+  :root.at-closing, :root.at-closing body {
+    background-color:#fff;
+    overscroll-behavior-y:none;
+  }
+  :root.at-closing .mast {
+    box-sizing:content-box;
+    border-top:env(safe-area-inset-top) solid #fff;
+    background-color:#fff;
+  }
+  :root.at-closing .scene-backdrop { height:100dvh; background-color:#fff; }
+  :root.at-closing body::after {
+    content:""; position:fixed; z-index:6; inset:auto 0 0;
+    height:max(1px,env(safe-area-inset-bottom)); background:#fff; pointer-events:none;
+  }
+  .closing-screen .brief-invite {
+    padding-inline:max(var(--edge),env(safe-area-inset-left)) max(var(--edge),env(safe-area-inset-right));
+  }
+}
+@media (orientation:landscape) and (max-height:540px) and (pointer:coarse) {
+  .closing-screen .brief-invite {
+    flex-direction:row; align-items:center; justify-content:space-between;
+    gap:16px; padding-block:12px;
+  }
+  .closing-screen .brief-invite h2 { font-size:clamp(22px,3.4vw,32px); }
+  .closing-screen [data-open-brief] { align-self:center; flex:none; }
 }
 @media (max-width:360px) {
   .mast nav a,.mast-controls .small { white-space:nowrap; }
