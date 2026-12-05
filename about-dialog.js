@@ -59,12 +59,18 @@
   function showPreview(event) {
     if (event.pointerType !== 'mouse' || cards.open || !preview.showPopover) return;
     clearTimeout(hideTimer);
-    preview.showPopover();
     const anchor = trigger.getBoundingClientRect();
+    const gap = 4, margin = 6;
+    const roomAbove = anchor.top - gap - margin;
+    const roomBelow = innerHeight - anchor.bottom - gap - margin;
+    preview.style.maxHeight = Math.max(roomAbove, roomBelow) + 'px';
+    preview.showPopover();
     const box = preview.getBoundingClientRect();
-    const above = anchor.top - box.height - 4;
-    preview.style.top = Math.max(6, above >= 6 ? above : Math.min(innerHeight - box.height - 6, anchor.bottom + 4)) + 'px';
-    preview.style.left = Math.max(6, Math.min(anchor.left, innerWidth - box.width - 6)) + 'px';
+    const top = box.height <= roomAbove + 0.5 ? anchor.top - box.height - gap : anchor.bottom + gap;
+    preview.style.top = Math.max(margin, top) + 'px';
+    preview.style.left = Math.max(margin, Math.min(anchor.left, innerWidth - box.width - margin)) + 'px';
+    // Keep the QR codes in view when the viewport clips the tops of the portraits.
+    preview.scrollTop = preview.scrollHeight;
   }
 
   function openCards() {
@@ -78,6 +84,7 @@
   preview.addEventListener('pointerenter', () => clearTimeout(hideTimer));
   preview.addEventListener('pointerleave', scheduleHide);
   about.addEventListener('scroll', hidePreview);
+  window.addEventListener('resize', hidePreview);
   about.addEventListener('close', hidePreview);
   about.querySelector('.about-tabs').addEventListener('focusin', hidePreview);
   about.addEventListener('keydown', event => {

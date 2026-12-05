@@ -526,9 +526,9 @@
       if(canvas.width===w && canvas.height===h)return;
       canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);
     }
-    paint=()=>{
+    paint=openingTime=>{
       if(!viewWidth||!viewHeight)return;
-      const atOpening=progress<=.05 && sky===1 && flowWeight===0;
+      const atOpening=progress<=.06 && flowWeight===0;
       const fullDensity=Math.min(devicePixelRatio,atOpening?2:1.5,
         Math.sqrt((atOpening?4800000:1450000)/(viewWidth*viewHeight)));
       const density=(atOpening && phoneArt.matches?Math.min(fullDensity,1.5):fullDensity)*renderScale;
@@ -538,7 +538,7 @@
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       const volumeOpacity=sky*plateOpacity(state);
       if(drawVolume && volumeOpacity>0){
-        drawVolume(w,h,clock,volumeOpacity,px,py);
+        drawVolume(w,h,openingTime,volumeOpacity,px,py);
         boundFrom=null;
       }
       if(state<=.06 && flowWeight===0)return;
@@ -622,7 +622,7 @@
       }
       drawSwatches();
     };
-    paint=()=>{
+    paint=openingTime=>{
       const w=Math.round(viewWidth),h=Math.round(viewHeight);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       ctx.clearRect(0,0,w,h);
@@ -630,7 +630,7 @@
       // Return from the frame to the filmstrip using the same scatter and easing.
       const position=state>2?4-state:state;
       const plate=plateOpacity(position),volumeOpacity=sky*plateOpacity(state);
-      if(drawVolume && volumeOpacity>0)drawVolume(w,h,clock,volumeOpacity,px,py);
+      if(drawVolume && volumeOpacity>0)drawVolume(w,h,openingTime,volumeOpacity,px,py);
       if(plate===1 || !drawVolume)return;
       const ci=Math.min(1,Math.floor(position)), f=position-ci, t=f*f*(3-2*f);
       const center=compact.matches?.515:(ci===0?.5+.205*t:.705+.015*t);
@@ -833,7 +833,8 @@
         else streamWidth=Math.max(0,Math.min(.29,buttonX-(heading.right+12-view.left)/view.width));
       }
     }
-    paint();
+    // Scrub the beads along the opening ring even before it dissolves into the next shape.
+    paint(clock+(paused?0:3.5*progress));
     if(!firstArtworkPainted && drawVolume && viewWidth>0 && viewHeight>0){
       firstArtworkPainted=true;
       stage.classList.add('art-ready');
@@ -891,8 +892,6 @@
   closingButton.addEventListener('transitionend',refreshButton);
   window.particleScene={set(value,from,to,mix,weight,skyOpacity,closingProgress,rects,maskWeight,fromKey,toKey){
     paletteWeight=(Number(dyedScenes.has(fromKey))*(1-mix)+Number(dyedScenes.has(toKey))*mix)*(1-smoothRange(0,1,closingProgress));
-    const wordmarkAlpha=skyOpacity*plateOpacity(value);
-    if(wordmarkAlpha!==sky*plateOpacity(progress))canvas.parentElement.style.setProperty('--wordmark-opacity',String(wordmarkAlpha));
     progress=value;flowWeight=weight;sky=skyOpacity;
     shapeFrom=from||to||'fan';shapeTo=to||from||'fan';shapeMix=mix;
     smokeWeight=(1-mix)*Number(shapeFrom==='light')+mix*Number(shapeTo==='light');

@@ -6,7 +6,10 @@
   <meta name="theme-color" content="#88CDD0">
   <meta name="description" content="CNoneon is Shiyu Liangren’s AI platform for commercial filmmaking. Follow a brief from its first line through script, storyboard and final cut.">
   <title>CNoneon | One line. One world.</title>
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="chapters.css">
+  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48 64x64" href="favicon.ico?v=cyan-blue">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-cyan-blue.png">
+  <link rel="apple-touch-icon" href="assets/favicon-cyan-blue.png">
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="chapters.css">
   <link rel="stylesheet" href="about-dialog.css">
   <link rel="stylesheet" href="small-type.css">
   <link rel="preload" as="image" fetchpriority="high" href="assets/opening-poster.webp"><script defer src="language.js"></script><script defer src="brand-art.js"></script><script defer src="pearl-surface.js"></script><script defer src="opening-volume.js"></script><script defer src="particles.js"></script><script defer src="studio.js"></script><script defer src="screening.js"></script>
@@ -175,12 +178,16 @@
       </section>
       <section role="tabpanel" id="about-contact" aria-labelledby="tab-contact" tabindex="0" hidden>
         <div class="contact-emails">
-          <div><span>Marketing Department: </span><a href="mailto:sunsheng@cnoneon.com">sunsheng@cnoneon.com</a></div>
+          <div><span>Marketing Department: </span><div class="department-emails">
+            <a href="mailto:sunsheng@cnoneon.com">sunsheng@cnoneon.com</a>
+            <a href="mailto:shencheng@cnoneon.com">shencheng@cnoneon.com</a>
+          </div></div>
           <div><span>Visual Effects Department: </span><a href="mailto:lesoleil@cnoneon.com">lesoleil@cnoneon.com</a></div>
         </div>
         <button type="button" id="wecom-button" class="pill accent small" aria-haspopup="dialog" aria-controls="contact-cards">WeCom</button>
         <div id="wecom-preview" popover="manual" aria-hidden="true">
         <img src="assets/contact/sunsheng.jpg" alt="WeCom · sunsheng@cnoneon.com" loading="lazy">
+        <img src="assets/contact/shencheng.jpg" alt="WeCom contact card for Shen Cheng, Marketing Department, shencheng@cnoneon.com" loading="lazy">
         <img src="assets/contact/lesoleil.jpg" alt="WeCom · lesoleil@cnoneon.com" loading="lazy">
         </div>
       </section>
@@ -192,6 +199,7 @@
   <button type="button" class="contact-close" aria-label="Close contact cards" autofocus>×</button>
   <div class="contact-card-images">
         <img src="assets/contact/sunsheng.jpg" alt="WeCom · sunsheng@cnoneon.com" loading="lazy">
+        <img src="assets/contact/shencheng.jpg" alt="WeCom contact card for Shen Cheng, Marketing Department, shencheng@cnoneon.com" loading="lazy">
         <img src="assets/contact/lesoleil.jpg" alt="WeCom · lesoleil@cnoneon.com" loading="lazy">
   </div>
 </dialog>

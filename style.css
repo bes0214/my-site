@@ -38,6 +38,8 @@ dialog{width:min(530px,calc(100vw - 28px));max-height:90svh;overflow:auto;paddin
 @media(max-height:620px) and (min-width:741px){.scene-text h1,.scene-text h2{font-size:60px;margin:12px 0}.scene-text{top:48%}.actions{margin-top:15px}.mast{height:58px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition-duration:.01ms!important}}
 .chapter-snap-track {display:none}
+:root.scrubbing-chapters {scroll-snap-type:none}
+:root.settling-touch {overflow-y:hidden;scrollbar-gutter:stable}
 @media (pointer:coarse) {
   html {scroll-snap-type:y mandatory;scroll-padding-top:0;scroll-behavior:auto;overscroll-behavior-y:none}
   main {touch-action:pan-y pinch-zoom}
@@ -64,7 +66,7 @@ dialog{width:min(530px,calc(100vw - 28px));max-height:90svh;overflow:auto;paddin
 }
 .stage.art-ready::before { opacity:0; visibility:hidden; }
 .stage.gpu-offline::before { opacity:0; visibility:hidden; transition:none; }
-.stage.gpu-offline:is([data-chapter="opening"],:not([data-chapter]))::before { opacity:1; visibility:visible; }
+.stage.gpu-offline:is([data-chapter="opening"],:not([data-chapter]))::before { opacity:var(--poster-opacity,1); visibility:visible; }
 body{isolation:isolate}
 .scene-backdrop{position:fixed;inset:0;height:100svh;min-height:430px;overflow:hidden;pointer-events:none;z-index:-1;background:var(--page-background)}
 @media(max-width:740px){.scene-backdrop{min-height:530px}}
@@ -225,18 +227,18 @@ html:lang(en) .about-motto p { letter-spacing:-.045em; }
 }
 @media (max-width:740px), (pointer:coarse) and (max-height:540px) {
   :root.at-closing, :root.at-closing body {
-    background-color:#fff;
+    background-color:var(--page-background);
     overscroll-behavior-y:none;
   }
   :root.at-closing .mast {
     box-sizing:content-box;
-    border-top:env(safe-area-inset-top) solid #fff;
-    background-color:#fff;
+    border-top:env(safe-area-inset-top) solid var(--page-background);
+    background-color:var(--page-background);
   }
-  :root.at-closing .scene-backdrop { height:100dvh; background-color:#fff; }
+  :root.at-closing .scene-backdrop { height:100dvh; background-color:var(--page-background); }
   :root.at-closing body::after {
     content:""; position:fixed; z-index:6; inset:auto 0 0;
-    height:max(1px,env(safe-area-inset-bottom)); background:#fff; pointer-events:none;
+    height:max(1px,env(safe-area-inset-bottom)); background:var(--page-background); pointer-events:none;
   }
   .closing-screen .brief-invite {
     padding-inline:max(var(--edge),env(safe-area-inset-left)) max(var(--edge),env(safe-area-inset-right));

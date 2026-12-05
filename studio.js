@@ -6,6 +6,7 @@
   const workspace=document.querySelector('.workspace-panel');
   const themeColor=document.querySelector('meta[name="theme-color"]');
   const aquaTheme=themeColor.content;
+  const aquaChannels=aquaTheme.match(/[0-9a-f]{2}/gi).map(channel=>parseInt(channel,16));
   const chapters = Array.from(document.querySelectorAll('[data-scene]'), el => ({
     el, key: el.dataset.scene, flow: el.dataset.flow,
     sky:Number(el.hasAttribute('data-sky')),
@@ -37,9 +38,11 @@
   }
   let active=-1,updateFrame=0,range=1,journeyTop=0,closingSpan=1,viewHeight=1;
   let measuredWidth=0, settledStop=0;
-  let stops=[],turnFrame=0,settleTimer,gestureTimer;
-  let lastWheel=-Infinity,wheelDirection=0,wheelTravel=0,wheelCommitted=false;
-  let reverseTravel=0,tailMinimum=Infinity,previousDelta=0,committedAt=-Infinity,turnTarget=null;
+  let stops=[],turnFrame=0,settleTimer;
+  let wheelGesture=null,touchGesture=null;
+  let shownPage=0,shownParticles=0,landing=null,middleDown=false;
+  let lastWordmarkAlpha=-1,lastBackgroundMix=0;
+  const previewTravel=.32, wheelQuietMs=720;
   let pendingEntry = window.entryChapter;
   function measureEnding(){
     const view=backdrop.getBoundingClientRect();
@@ -79,7 +82,7 @@
       if (chapter !== 'opening' && (keys.includes(chapter) || chapter === 'closing')) {
         history.replaceState(history.state,'','#' + chapter);
       }
-    } else if(reanchor) {
+    } else if(reanchor && !wheelGesture && !touchGesture) {
       // Scroll offsets from the old orientation belong to a different chapter scale.
       goToStop(settledStop,true);
       cancelAnimationFrame(updateFrame);
@@ -89,76 +92,110 @@
     }
   }
 
-  function update() {
+  function chapterAt(y){
+    const position=y>stops[last]
+      ?last+clamp((y-stops[last])/closingSpan)
+      :last*clamp((y-journeyTop)/range);
+    const nearest=Math.round(position);
+    return Math.abs(stops[nearest]-y)<=1?nearest:position;
+  }
+  function frameOpacity(distance){
+    return 1-smooth(Math.abs(distance)/.66);
+  }
+  function update(now=performance.now()) {
     updateFrame = 0;
     if (!stops.length || (touchPaging.matches && measuredWidth!==innerWidth)) return;
     const y=window.scrollY;
-    const rawPosition=clamp((y-journeyTop)/range)*last;
-    const index=Math.round(rawPosition);
-    const onStop=Math.abs(y-stops[index])<=1;
-    const position=onStop?index:rawPosition;
-    const first = Math.min(Math.floor(position),last-1);
+    const physical=chapterAt(y);
+    const gesture=wheelGesture||touchGesture;
+    let particles=physical;
+    if(wheelGesture){
+      const remaining=gesture.target-shownParticles;
+      const elapsed=Math.max(0,now-gesture.frameTime);
+      gesture.frameTime=now;
+      particles=gesture.target;
+      if(!reduced.matches && Math.abs(remaining)>.001){
+        particles-=remaining*Math.exp(-elapsed/38);
+        schedule();
+      }
+    }else if(touchGesture){
+      trackTouch(gesture,y);
+      particles=Math.max(gesture.minStop,Math.min(gesture.maxStop,gesture.startParticles+physical-gesture.startScroll));
+    }
+    if(gesture){
+      // The particles can reach the next shape while the current page stays readable.
+      const preview=gesture.startPage+(particles-gesture.startParticles)*previewTravel;
+      shownPage=Math.max(gesture.minPage,Math.min(gesture.maxPage,preview));
+      shownParticles=particles;
+    }else{
+      shownPage=landing?landing.page:physical;
+      shownParticles=landing?landing.particles:physical;
+    }
+    const currentStop=gesture?gesture.anchor:Math.round(shownPage);
+    const index=Math.min(last,currentStop);
+    const shape=Math.min(last,shownParticles);
+    const first = Math.min(Math.floor(shape),last-1);
     const a = chapters[first], b = chapters[first+1];
-    const mix = smooth(position-first);
-    const lowerPage = clamp(position-(last-1));
-    const leave = smooth(lowerPage/.50), enter = smooth((lowerPage-.17)/.76);
+    const mix = shape-first;
     const flowWeight = Math.round(lerp(Number(!!a.flow),Number(!!b.flow),mix)*10000)/10000;
     const sky = lerp(a.sky,b.sky,mix);
 
-    stage.classList.toggle('reel-ready',Math.abs(position-screening)<.12 && !turnFrame && performance.now()-lastWheel>180);
-    const end=stops[last+1];
-    const closing=y<=stops[last]+1?0:y>=end-1?1:clamp((y-stops[last])/closingSpan);
+    stage.classList.toggle('reel-ready',Math.abs(shownPage-screening)<.12 && !turnFrame && !gesture);
+    const wordmarkAlpha=frameOpacity(shownPage);
+    if(wordmarkAlpha!==lastWordmarkAlpha){
+      backdrop.style.setProperty('--wordmark-opacity',String(wordmarkAlpha));
+      stage.style.setProperty('--poster-opacity',String(wordmarkAlpha));
+      lastWordmarkAlpha=wordmarkAlpha;
+    }
     // A native re-snap can precede ResizeObserver by a frame. Do not save a
     // new chapter using scroll coordinates from the other screen size.
-    if(!touchPaging.matches || Math.abs(viewHeight-innerHeight)<=1){
-      if(closing===1)settledStop=last+1;
-      else if(onStop)settledStop=index;
+    if(!gesture && !landing && Number.isInteger(physical) &&
+       (!touchPaging.matches || Math.abs(viewHeight-innerHeight)<=1)){
+      settledStop=physical;
     }
-    const atClosing=closing>=.55;
+    const atClosing=currentStop===last+1;
     if(document.documentElement.classList.contains('at-closing')!==atClosing){
       document.documentElement.classList.toggle('at-closing',atClosing);
-      themeColor.content=atClosing?'#ffffff':aquaTheme;
       if(atClosing)closingActions.append(returnHome);
       else main.after(returnHome);
     }
-    const caseExit=smooth(closing/.57);
-    const inviteEnter=smooth((closing-.35)/.6);
-    workspace.style.translate='0 '+(reduced.matches?0:-42*caseExit).toFixed(2)+'px';
-    workspace.style.scale=reduced.matches?'1':String(1-.028*caseExit);
-    closingScreen.style.visibility=closing>0?'visible':'hidden';
+    const backgroundMix=smooth((shownPage-last-previewTravel)/(1-2*previewTravel));
+    if(backgroundMix!==lastBackgroundMix){
+      const surface='#'+aquaChannels.map(channel=>Math.round(lerp(channel,255,backgroundMix)).toString(16).padStart(2,'0')).join('');
+      document.documentElement.style.setProperty('--page-background',surface);
+      themeColor.content=surface;
+      lastBackgroundMix=backgroundMix;
+    }
+    const travel=reduced.matches?0:Math.min(90,viewHeight*.12);
+    const closingDistance=shownPage-(last+1);
+    const inviteEnter=frameOpacity(closingDistance);
+    workspace.style.scale=reduced.matches?'1':String(1-.028*smooth(shownPage-last));
+    closingScreen.style.visibility=inviteEnter>0?'visible':'hidden';
     closingScreen.style.opacity=inviteEnter;
-    closingScreen.style.translate='0 '+(reduced.matches?0:38*(1-inviteEnter)).toFixed(2)+'px';
-    if(closingScreen.inert!==(closing<.55)){
-      closingScreen.inert=closing<.55;
+    closingScreen.style.translate='0 '+(travel*clamp(-closingDistance)).toFixed(2)+'px';
+    if(closingScreen.inert===atClosing){
+      closingScreen.inert=!atClosing;
       closingScreen.setAttribute('aria-hidden',String(closingScreen.inert));
     }
     chapters.forEach(({el}, i) => {
-      const distance=position-i;
-      let alpha=1-smooth((Math.abs(distance)-.12)/.46);
-      let shift=-Math.max(-1,Math.min(1,distance))*40;
-      if(i===last-1 && lowerPage>0) {
-        alpha=1-leave;
-        shift=-16*leave;
-      } else if(i===last) {
-        alpha=enter*(1-caseExit);
-      }
-      // Keep the outgoing and incoming text off each other; the particles bridge the gap.
+      const distance=shownPage-i;
+      const alpha=frameOpacity(distance);
       if(alpha===0 && el.style.visibility==='hidden')return;
       el.style.visibility=alpha>0?'visible':'hidden';
       el.style.opacity=alpha;
-      if(i!==last) el.style.translate='0 '+(reduced.matches?0:shift.toFixed(2))+'px';
+      el.style.translate='0 '+(-Math.max(-1,Math.min(1,distance))*travel).toFixed(2)+'px';
     });
     const chapter=chapters[index];
     let protection=0;
     if(chapter.rects){
-      const shift=reduced.matches?0:-(position-index)*40/viewHeight;
+      const shift=-(shownPage-index)*travel/viewHeight;
       maskRects.set(chapter.rects);
       for(let i=0;i<chapter.textAreas.length;i++){
         maskRects[4*i+1]+=shift;maskRects[4*i+3]+=shift;
       }
       protection=Number(chapter.el.style.opacity);
     }
-    window.particleScene?.set(lerp(a.cloud,b.cloud,mix),a.flow,b.flow,mix,flowWeight,sky,closing,maskRects,protection,a.key,b.key);
+    window.particleScene?.set(lerp(a.cloud,b.cloud,mix),a.flow,b.flow,mix,flowWeight,sky,clamp(shownParticles-last),maskRects,protection,a.key,b.key);
     if(active!==index) {
       active=index;
       stage.dataset.chapter=keys[index];
@@ -169,36 +206,67 @@
       });
       stage.dispatchEvent(new CustomEvent('chapterchange',{detail:keys[index]}));
     }
-    const caseInert=index!==last||closing>=.5;
+    const caseInert=currentStop!==last;
     if(workspace.inert!==caseInert){
       workspace.inert=caseInert;workspace.setAttribute('aria-hidden',String(caseInert));
     }
   }
   function schedule() { if(!updateFrame) updateFrame=requestAnimationFrame(update); }
+  function cancelTurn(){
+    cancelAnimationFrame(turnFrame);turnFrame=0;
+    clearTimeout(settleTimer);
+    document.documentElement.classList.remove('settling-touch');
+    landing=null;
+    wheelGesture=null;
+    touchGesture=null;
+  }
   function goToStop(index,instant=false){
     if(index<0 || index>=stops.length)return;
-    cancelAnimationFrame(turnFrame);turnFrame=0;turnTarget=null;
-    clearTimeout(settleTimer);
+    const touchPan=!!touchGesture?.direction && !instant;
+    const wheelPan=!!wheelGesture && !instant;
+    const fromPreview=!!(wheelGesture||touchGesture||landing) && !instant;
+    const pageFrom=shownPage,particlesFrom=shownParticles;
+    cancelTurn();
     const from=scrollY,start=performance.now();
-    const closing=index===stops.length-1;
-    const target=()=>stops[closing?stops.length-1:Math.min(index,stops.length-1)];
-    const immediate=instant || reduced.matches || Math.abs(target()-from)<2;
-    if(immediate || touchPaging.matches){
-      window.scrollTo({top:target(),behavior:immediate?'instant':'smooth'});schedule();return;
+    const target=()=>stops[index];
+    const previewDistance=fromPreview?Math.max(Math.abs(index-pageFrom),Math.abs(index-particlesFrom)):0;
+    const immediate=instant || reduced.matches || (Math.abs(target()-from)<2 && previewDistance<.001);
+    const root=document.documentElement;
+    // Stop compositor momentum before driving the release to a single chapter.
+    if(touchPan)root.classList.add('settling-touch');
+    function finish(){
+      turnFrame=0;
+      landing=null;
+      root.classList.remove('scrubbing-chapters','settling-touch');
+      schedule();
     }
-    turnTarget=index;
-    const duration=Math.min(530,260+175*Math.sqrt(Math.abs(target()-from)/Math.max(viewHeight,1)));
+    if(!touchPan && (immediate || (touchPaging.matches && !root.classList.contains('scrubbing-chapters')))){
+      window.scrollTo({top:target(),behavior:immediate?'instant':'smooth'});
+      finish();
+      return;
+    }
+    // With reduced motion, show the destination immediately while the fling expires.
+    if(immediate){window.scrollTo({top:target(),behavior:'instant'});schedule();}
+    if(fromPreview && !immediate)landing={page:pageFrom,particles:particlesFrom};
+    const travel=Math.sqrt(Math.max(previewDistance,Math.abs(target()-from)/Math.max(viewHeight,1)));
+    const duration=wheelPan?Math.min(650,310+390*travel):Math.min(530,260+175*travel);
     function advance(now){
       const t=clamp((now-start)/duration);
-      window.scrollTo({top:lerp(from,target(),1-(1-t)**3),behavior:'instant'});
+      const ease=wheelPan?smooth(t):1-(1-t)**3;
+      const y=immediate?target():lerp(from,target(),ease);
+      if(landing){
+        landing.page=lerp(pageFrom,index,ease);
+        landing.particles=lerp(particlesFrom,index,ease);
+      }
+      window.scrollTo({top:y,behavior:'instant'});
       if(t<1)turnFrame=requestAnimationFrame(advance);
-      else {turnFrame=0;turnTarget=null;}
-      cancelAnimationFrame(updateFrame);update();
+      else finish();
+      if(!immediate || t===1){cancelAnimationFrame(updateFrame);update();}
     }
     turnFrame=requestAnimationFrame(advance);
   }
-  function nearestStop(){
-    return stops.reduce((best,y,i)=>Math.abs(y-scrollY)<Math.abs(stops[best]-scrollY)?i:best,0);
+  function nearestStop(y=scrollY){
+    return stops.reduce((best,top,i)=>Math.abs(top-y)<Math.abs(stops[best]-y)?i:best,0);
   }
   function stepPage(direction){
     if(!turnFrame)goToStop(nearestStop()+direction);
@@ -218,36 +286,106 @@
   function localControl(target){
     return target.closest?.('dialog,.reel-ready .reel-scroll');
   }
+  function beginGesture(){
+    const y=scrollY,startScroll=chapterAt(y);
+    const resuming=landing||wheelGesture||touchGesture;
+    const startPage=resuming?shownPage:startScroll;
+    const startParticles=resuming?shownParticles:startScroll;
+    const anchor=Math.round(startPage);
+    cancelTurn();
+    // Keep the native pan, but suspend CSS snapping until the release has settled.
+    document.documentElement.classList.add('scrubbing-chapters');
+    window.scrollTo({top:y,behavior:'instant'});
+    return {y,anchor,startScroll,startPage,startParticles,
+      minStop:Math.max(0,anchor-1),maxStop:Math.min(last+1,anchor+1),
+      minPage:Math.max(0,Math.min(startPage,anchor-previewTravel)),
+      maxPage:Math.min(last+1,Math.max(startPage,anchor+previewTravel))};
+  }
+  function trackTouch(gesture,y){
+    const direction=Math.sign(y-gesture.y);
+    if(!direction)return;
+    if(direction!==gesture.direction)gesture.turnAt=gesture.y;
+    gesture.direction=direction;
+    gesture.y=y;
+    // A small wobble at lift-off should not undo the last deliberate direction.
+    if(Math.abs(y-gesture.turnAt)>=36)gesture.releaseDirection=direction;
+  }
+  function releaseTouch(gesture){
+    const {minStop,maxStop,y,releaseDirection}=gesture;
+    let index=nearestStop(y);
+    if((y-stops[index])*releaseDirection>1)index+=releaseDirection;
+    goToStop(Math.max(minStop,Math.min(maxStop,index)));
+  }
+  function releaseWheel(){
+    if(!wheelGesture)return;
+    const {anchor,target}=wheelGesture;
+    const distance=target-anchor;
+    goToStop(anchor+Math.sign(distance)*Math.round(Math.abs(distance)));
+  }
   window.addEventListener('wheel',event=>{
-    if(event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || !event.deltaY ||
-       Math.abs(event.deltaX)>Math.abs(event.deltaY) || localControl(event.target))return;
+    const {deltaMode,deltaX,deltaY}=event;
+    if(!stops.length || touchGesture || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey ||
+       !deltaY || Math.abs(deltaX)>Math.abs(deltaY) || localControl(event.target))return;
     if(event.cancelable)event.preventDefault();
-    const now=performance.now(),gap=now-lastWheel;
-    const direction=Math.sign(event.deltaY);
-    const unit=event.deltaMode===1?16:event.deltaMode===2?viewHeight:1;
-    const delta=Math.abs(event.deltaY)*unit;
-    // A new push may arrive before the previous animation or inertial tail ends.
-    const pulse=gap>=65 && (event.deltaMode!==0 || delta>=48);
-    if(wheelCommitted && now-committedAt>90)tailMinimum=Math.min(tailMinimum,delta);
-    const renewed=wheelCommitted && now-committedAt>170 && tailMinimum<=8 &&
-                  delta>=18 && delta>=tailMinimum*2.5 && delta>previousDelta;
-    if(wheelCommitted && direction!==wheelDirection && gap<=155 && event.deltaMode===0){
-      reverseTravel+=delta;
-      if(reverseTravel<18)return;
-    }else reverseTravel=0;
-    if(gap>155 || pulse || renewed || direction!==wheelDirection){
-      wheelTravel=direction!==wheelDirection?Math.max(0,reverseTravel-delta):0;
-      reverseTravel=0;wheelCommitted=false;
+    const now=performance.now();
+    if(!wheelGesture){
+      const start=beginGesture();
+      wheelGesture={...start,target:start.startParticles,direction:0,frameTime:now,lastInput:0,quietMs:wheelQuietMs};
     }
-    wheelDirection=direction;lastWheel=now;previousDelta=delta;
-    wheelTravel+=delta;
-    clearTimeout(gestureTimer);gestureTimer=setTimeout(schedule,190);
-    if(wheelCommitted || wheelTravel<18 && event.deltaMode===0)return;
-    wheelCommitted=true;committedAt=now;tailMinimum=Infinity;
-    const base=turnTarget??nearestStop();
-    const next=base+direction;
-    if(next>=0 && next<stops.length)goToStop(next);
+    const gesture=wheelGesture;
+    const direction=Math.sign(deltaY);
+    if(gesture.direction && direction!==gesture.direction)gesture.target=shownParticles;
+    const unit=deltaMode===1?16:deltaMode===2?viewHeight:1;
+    const pixels=Math.abs(deltaY)*unit;
+    // Spaced detents get a visible first response. Closely spaced trackpad packets
+    // accumulate by distance, and even a page-mode event only previews part of a page.
+    const gap=gesture.lastInput?now-gesture.lastInput:0;
+    const isolated=!gesture.lastInput || gap>=95;
+    const preview=isolated?Math.min(.05,pixels/80):0;
+    const fraction=Math.min(.15,Math.max(preview,pixels/640));
+    const target=gesture.target+direction*fraction;
+    gesture.target=Math.max(gesture.minStop,Math.min(gesture.maxStop,target));
+    gesture.direction=direction;
+    gesture.lastInput=now;
+    // Slow, spaced wheel detents belong to the same turn as long as they keep arriving.
+    gesture.quietMs=Math.max(wheelQuietMs,Math.min(1450,gap*2.2),gesture.quietMs*.88);
+    schedule();
+    clearTimeout(settleTimer);
+    if(!middleDown)settleTimer=setTimeout(releaseWheel,gesture.quietMs);
   },{passive:false});
+  window.addEventListener('mousedown',event=>{
+    if(event.button!==1 || localControl(event.target))return;
+    middleDown=true;
+    if(wheelGesture)clearTimeout(settleTimer);
+    if(!event.target.closest?.('a,button,input,textarea,select'))event.preventDefault();
+  });
+  function releaseMiddle(){
+    if(!middleDown)return;
+    middleDown=false;
+    releaseWheel();
+  }
+  window.addEventListener('mouseup',event=>{if(event.button===1)releaseMiddle();});
+  window.addEventListener('blur',releaseMiddle);
+  window.addEventListener('touchstart',event=>{
+    if(event.touches.length>1){cancelTurn();return;}
+    if(!stops.length || localControl(event.target))return;
+    const gesture=beginGesture();
+    touchGesture={...gesture,turnAt:gesture.y,direction:0,releaseDirection:0};
+  },{passive:true});
+  window.addEventListener('touchend',event=>{
+    if(event.touches.length)return;
+    if(touchGesture){
+      trackTouch(touchGesture,scrollY);
+      releaseTouch(touchGesture);
+    }else if(!wheelGesture && !turnFrame){
+      document.documentElement.classList.remove('scrubbing-chapters');
+    }
+  },{passive:true});
+  window.addEventListener('touchcancel',event=>{
+    touchGesture=null;
+    if(!event.touches.length && !wheelGesture && !turnFrame)document.documentElement.classList.remove('scrubbing-chapters');
+    schedule();
+  },{passive:true});
   window.addEventListener('keydown',event=>{
     if(event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
        event.target.closest?.('dialog,input,textarea,select,[contenteditable="true"]'))return;
@@ -256,11 +394,10 @@
     const up=event.key==='PageUp' || event.key==='ArrowUp' || (event.key===' '&&event.shiftKey);
     if(down||up){event.preventDefault();if(!event.repeat)stepPage(down?1:-1);}
   });
-  // Touch scrolling and its release animation share the browser's native snap targets.
   window.addEventListener('scroll',()=>{
     if(turnFrame)return;
     schedule();
-    if(touchPaging.matches)return;
+    if(touchPaging.matches || touchGesture || wheelGesture)return;
     clearTimeout(settleTimer);
     settleTimer=setTimeout(()=>{
       const index=nearestStop();
@@ -286,14 +423,8 @@
   document.fonts.ready.then(measureEnding);
   function showEntry(chapter) {
     const index = chapter === 'closing' ? stops.length - 1 : keys.indexOf(chapter);
-    if (index > 0) goToStop(index,true);
-    else {
-      cancelAnimationFrame(turnFrame);
-      turnFrame = 0;
-      turnTarget = null;
-      clearTimeout(settleTimer);
-      window.scrollTo({top:0,behavior:'instant'});
-    }
+    if(stops.length)goToStop(Math.max(0,index),true);
+    else window.scrollTo({top:0,behavior:'instant'});
     cancelAnimationFrame(updateFrame);
     update();
   }

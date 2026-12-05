@@ -74,21 +74,31 @@ html:has(#about-dialog[open]) { overflow: hidden; }
 
 .contact-emails { display:grid; justify-items:start; gap:12px; margin:2px 0 20px; }
 .contact-emails > div { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:.3em; }
+.department-emails { display:grid; justify-items:start; gap:6px; }
 .contact-emails a { font-size:1.08rem; text-decoration:underline; text-decoration-color:#a1afa4; text-underline-offset:4px; }
 #wecom-preview {
-  display:none; position:fixed; inset:auto; margin:0; width:min(460px,48dvh,calc(100vw - 24px)); box-sizing:border-box;
+  display:none; position:fixed; inset:auto; margin:0; width:min(690px,72dvh,calc(100vw - 24px)); box-sizing:border-box;
+  overflow:auto; overscroll-behavior:contain;
   padding:8px; border:1px solid #bcc6c0; border-radius:9px; background:#fff; box-shadow:0 8px 34px #14292338;
 }
-#wecom-preview:popover-open { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+#wecom-preview:popover-open { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; }
 #wecom-preview img { display:block; width:100%; height:auto; aspect-ratio:.68; object-fit:cover; object-position:center 49%; }
-#contact-cards { padding:0; width:min(670px,calc(100vw - 28px)); max-height:90dvh; border:0; border-radius:12px; background:#fff; overscroll-behavior:contain; }
+#contact-cards { padding:0; width:min(1000px,calc(100vw - 28px)); max-height:90dvh; border:0; border-radius:12px; background:#fff; overscroll-behavior:contain; }
 #contact-cards::backdrop { background:#101c22ae; backdrop-filter:blur(5px); }
-.contact-card-images { display:flex; justify-content:center; align-items:flex-start; gap:8px; padding:6px 10px 12px; }
-.contact-card-images img { display:block; max-width:calc(50% - 4px); max-height:calc(86dvh - 54px); width:auto; height:auto; }
+.contact-card-images { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); justify-items:center; align-items:start; gap:8px; padding:6px 10px 12px; }
+.contact-card-images img { display:block; max-width:100%; max-height:calc(86dvh - 54px); width:auto; height:auto; }
 .contact-close { display:block; position:sticky; top:6px; z-index:1; margin:6px 8px 2px auto; width:38px; height:38px; border-radius:50%; background:#22342e; color:white; font:24px/1 Arial,sans-serif; }
 html:has(#contact-cards[open]) { overflow:hidden; }
+@media (min-width:681px) and (max-resolution:1.5dppx) {
+  /* The fine dots in the original WeCom codes need more space on 1× displays. */
+  #wecom-preview { width:min(1110px,calc(100vw - 24px)); }
+  #contact-cards { width:min(1116px,calc(100vw - 28px)); }
+  .contact-card-images img { max-height:none; }
+}
+@media(max-width:680px), (pointer:coarse) and (max-height:540px) {
+  .contact-card-images { grid-auto-flow:row; grid-template-columns:minmax(0,1fr); gap:10px; }
+  .contact-card-images img { width:min(100%,400px); max-height:none; }
+}
 @media(max-width:540px) {
-  .contact-card-images { display:grid; gap:10px; }
-  .contact-card-images img { width:100%; max-width:100%; max-height:none; }
   .about-tabs { gap:8px; }
 }

@@ -6,7 +6,10 @@
   <meta name="theme-color" content="#88CDD0">
   <meta name="description" content="一画 CNoneon，时予良人旗下的 AI 商业影像制片平台。沿着粒子镜头探索从一句需求到剧本、分镜和成片的过程。">
   <title>一画 CNoneon｜一言入镜，万象成形</title>
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="chapters.css">
+  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48 64x64" href="favicon.ico?v=cyan-blue">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-cyan-blue.png">
+  <link rel="apple-touch-icon" href="assets/favicon-cyan-blue.png">
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="chapters.css">
   <link rel="stylesheet" href="about-dialog.css">
   <link rel="stylesheet" href="small-type.css">
   <link rel="preload" as="image" fetchpriority="high" href="assets/opening-poster.webp"><script defer src="language.js"></script><script defer src="brand-art.js"></script><script defer src="pearl-surface.js"></script><script defer src="opening-volume.js"></script><script defer src="particles.js"></script><script defer src="studio.js"></script><script defer src="screening.js"></script>
@@ -175,12 +178,16 @@
       </section>
       <section role="tabpanel" id="about-contact" aria-labelledby="tab-contact" tabindex="0" hidden>
         <div class="contact-emails">
-          <div><span>事业部：</span><a href="mailto:sunsheng@cnoneon.com">sunsheng@cnoneon.com</a></div>
+          <div><span>事业部：</span><div class="department-emails">
+            <a href="mailto:sunsheng@cnoneon.com">sunsheng@cnoneon.com</a>
+            <a href="mailto:shencheng@cnoneon.com">shencheng@cnoneon.com</a>
+          </div></div>
           <div><span>视觉效果部：</span><a href="mailto:lesoleil@cnoneon.com">lesoleil@cnoneon.com</a></div>
         </div>
         <button type="button" id="wecom-button" class="pill accent small" aria-haspopup="dialog" aria-controls="contact-cards">企业微信</button>
         <div id="wecom-preview" popover="manual" aria-hidden="true">
         <img src="assets/contact/sunsheng.jpg" alt="企业微信 · sunsheng@cnoneon.com" loading="lazy">
+        <img src="assets/contact/shencheng.jpg" alt="沈程的企业微信名片，事业部，shencheng@cnoneon.com" loading="lazy">
         <img src="assets/contact/lesoleil.jpg" alt="企业微信 · lesoleil@cnoneon.com" loading="lazy">
         </div>
       </section>
@@ -192,6 +199,7 @@
   <button type="button" class="contact-close" aria-label="关闭名片" autofocus>×</button>
   <div class="contact-card-images">
         <img src="assets/contact/sunsheng.jpg" alt="企业微信 · sunsheng@cnoneon.com" loading="lazy">
+        <img src="assets/contact/shencheng.jpg" alt="沈程的企业微信名片，事业部，shencheng@cnoneon.com" loading="lazy">
         <img src="assets/contact/lesoleil.jpg" alt="企业微信 · lesoleil@cnoneon.com" loading="lazy">
   </div>
 </dialog>
